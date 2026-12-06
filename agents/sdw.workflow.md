@@ -36,10 +36,11 @@ occur; never manufacture completed stages.
 
 ## Planning gate
 
-Planning is one stage, `sdw.plan`, with one planning gate: plan approval. For an
-ordinary request, inspect, clarify only material gaps, write the whole planning
-package (scope, specification, plan, tasks), and present it for approval; scope
-agreement and plan-before-tasks are not default stops. When the user asks
+Planning is one stage, `sdw.plan`, with one planning gate: plan approval. Plan
+with the owner as `.sdw/agents/shared/workflow.md` §Planning and assess
+describes under "Planning with the owner present", then present the planning
+package (scope, specification, plan, tasks) for approval; scope agreement and
+plan-before-tasks are not default stops. When the user asks
 whether the work is worth doing, offer the optional assess opening; when it
 runs, the assess decision is a second, earlier stop for the owner. A precise,
 initially authorized small edit needs no redundant approval. Both stops and the

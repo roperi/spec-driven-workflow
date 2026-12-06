@@ -84,3 +84,50 @@ bash update.sh
 
 Updates preserve the selected tools from `.sdw/install.json` and refuse locally
 modified owned files. Read [reference.md](reference.md) for artifact commands.
+
+## Starting from an idea
+
+If you begin with an idea rather than an objective in a repository, follow
+these stages in order. Each stage ends at a decision that is yours, so you can
+always tell where the work is and what comes next. Work that already starts from
+an issue in an existing repository gains no extra step: skip this section.
+
+1. **Idea.** Say what you want in plain words. SDW does not need a repository
+   for this stage. You decide: pursue it, park it, or reshape it.
+2. **Protect secrets.** Before any experiment, make sure Git ignores secrets.
+   With no repository yet, create the project folder and run `git init` first.
+   Add `.env`, `.env.*`, and key or credential files to `.gitignore`, then
+   confirm with `git check-ignore -v .env`. You decide: which files hold
+   secrets.
+3. **Experiments.** Run throwaway tries in a scratch folder or branch to answer
+   one question each, using only ignored secret files. Keep the notes; do not
+   treat the experiment code as the product. You decide: what each experiment
+   must answer and when it has answered it.
+4. **Repository setup.** Settle the private and public repository names, make
+   the checkout folder match, and apply your project scaffolding, if you use
+   one. Install SDW with `install.sh` once the repository is right. You decide:
+   the names and visibility.
+5. **Project context.** The first normal work item drafts a constitution and
+   technical context with you and stops once for your approval (see above).
+   You decide: keep, adapt, or reject each default article, or decline.
+6. **Assess.** Optional. Ask whether the work is worth doing; the agent stops
+   for your go, clarify, or stop. You decide: go, clarify, or stop.
+7. **First issue.** Publish the issue on your issue template, then point SDW at
+   it. You decide: the issue's outcome and acceptance bar.
+
+Early work that happened before the issue (notes, an early SDW work item, a
+branch with an informal name) moves onto the issue by hand. There is no rename
+command, and `check` requires `work_id` in `next.md` to match the directory
+name, so:
+
+```bash
+git mv .sdw/work/<early-id> .sdw/work/<issue-id>
+git branch -m <early-branch> <issue-branch>
+```
+
+Then set `work_id: <issue-id>` in `next.md`, and record the former work ID and
+former branch name in `handoff.md` (in `next.md`'s Work context when the work
+item keeps no `handoff.md`). Run `node .sdw/sdw.mjs check .sdw/work/<issue-id> <activity>`
+with the activity for the item's current stage (for example `plan` while
+planning is unfinished); the helper needs both arguments. A leftover
+`work_id` mismatch is reported there until it is fixed.
