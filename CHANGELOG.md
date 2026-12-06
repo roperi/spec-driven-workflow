@@ -5,6 +5,17 @@ file.
 
 ## [Unreleased]
 
+- **NEW**: `install.sh` and `update.sh` accept `--mode tracked|records-only|local-only`
+  for repositories that must not carry SDW files. `records-only` excludes the
+  helper, prompts, and generated tool files but keeps your work records
+  trackable (for private repositories); `local-only` excludes everything,
+  writes no `AGENTS.md` block, and warns that the records then live only on this
+  machine and need your own backup. The exclusion goes in your clone's
+  `.git/info/exclude`, so a fresh clone must reinstall, and it does not untrack
+  files already in Git: the install lists them with the `git rm -r --cached`
+  command and never runs it. The block is shared by every worktree of the clone
+  and only widens there. The default behaves as before.
+
 - **NEW**: Planning now has one rule for when you are present: the agent asks
   only the questions that matter, shows a short plain-language preview of the
   scope, approach, and tasks, and takes your reaction before writing the full
