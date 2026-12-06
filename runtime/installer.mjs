@@ -39,7 +39,14 @@ This directory is user-owned. SDW reads it; install may seed this notice once
 when the directory is absent; install and update never create, overwrite, or
 modify \`constitution.md\`, \`technical-context.md\`, or any other file here.
 `
-const USAGE = 'Usage: installer.mjs install|update [--tools codex,opencode,claude] [--dry-run] [--source-dir DIR]'
+const MODES = ['tracked', 'records-only', 'local-only']
+const EXCLUDE_BEGIN = '# BEGIN SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK (managed by sdw; do not edit)'
+const EXCLUDE_END = '# END SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK'
+const EXCLUDE_LABEL = '.git/info/exclude'
+const MACHINERY_EXCLUDES = ['/.sdw/sdw.mjs', '/.sdw/agents.mjs', '/.sdw/render.mjs', '/.sdw/installer.mjs', '/.sdw/agents/', '/.sdw/templates/', '/.sdw/docs/']
+const LOCAL_ONLY_EXCLUDES = ['/.sdw/', '/.agents/skills/sdw-coordinator', '/.claude/skills/sdw-coordinator']
+const LOCAL_ONLY_WARNING = `Warning: local-only mode. SDW records (.sdw/work/ and .sdw/project-context/) now live only on this machine: they are excluded from Git, so you must back up that data yourself. A fresh clone has neither the exclusion nor SDW.`
+const USAGE = 'Usage: installer.mjs install|update [--tools codex,opencode,claude] [--dry-run] [--mode tracked|records-only|local-only] [--source-dir DIR]'
 
 class InstallerError extends Error {
   constructor(code, message) {
@@ -98,6 +105,11 @@ const parseArgs = (args) => {
       if (!args[index + 1]) fail('USAGE', '--source-url requires a URL')
       values.sourceUrl = args[++index]
     }
+    else if (arg === '--mode') {
+      const mode = args[++index]
+      if (!MODES.includes(mode)) fail('USAGE', `--mode must be one of ${MODES.join(', ')}`)
+      values.mode = mode
+    }
     else if (arg === '--help' || arg === '-h') values.help = true
     else if (arg.startsWith('--')) fail('USAGE', `unknown option: ${arg}`)
     else positional.push(arg)
@@ -151,6 +163,115 @@ const readManifest = (targetRoot) => {
     fail('MANIFEST_INVALID', `${MANIFEST}: cannot read installation ownership: ${error.message}`)
   }
 }
+
+const modeOf = (values, manifest) => {
+  if (manifest?.mode !== undefined && !MODES.includes(manifest.mode)) fail('MANIFEST_INVALID', `${MANIFEST}: unknown mode '${manifest.mode}'; repair or remove this installation manifest before retrying`)
+  return values.mode ?? manifest?.mode ?? 'tracked'
+}
+
+// Exact generated paths only, so a user's own file of a similar shape is never
+// ignored; every update rewrites the block, so a changed agent list follows.
+const toolExcludes = (tools) => tools.flatMap((tool) => [
+  ...CANONICAL_AGENTS.map((agent) => `/${nativeRelative(tool, agent)}`),
+  ...(tool === 'claude' ? ['/.claude/rules/sdw.md'] : []),
+])
+
+const excludePatterns = (mode, tools) => {
+  if (mode === 'tracked') return []
+  const tool = toolExcludes(tools)
+  return mode === 'records-only' ? [...MACHINERY_EXCLUDES, ...tool] : [...LOCAL_ONLY_EXCLUDES, ...tool]
+}
+
+// The exclude file is the one Git reads for this clone; in a linked worktree it
+// lives in the shared Git directory, so one block covers every worktree.
+const excludeTarget = (targetRoot) => {
+  let named
+  try { named = execFileSync('git', ['-C', targetRoot, 'rev-parse', '--git-path', 'info/exclude'], { encoding: 'utf8' }).trim() } catch { fail('NOT_GIT_REPOSITORY', 'target must be an ordinary Git repository') }
+  return path.resolve(targetRoot, named)
+}
+
+const locateExcludeBlock = (current) => {
+  const start = current.indexOf(EXCLUDE_BEGIN)
+  const finish = current.indexOf(EXCLUDE_END)
+  if ((start >= 0) !== (finish >= 0) || finish < start || (start >= 0 && (current.indexOf(EXCLUDE_BEGIN, start + 1) >= 0 || current.indexOf(EXCLUDE_END, finish + 1) >= 0))) fail('BLOCK_CONFLICT', `${EXCLUDE_LABEL}: exclude block markers are incomplete or duplicated; repair the file manually`)
+  return { start, finish }
+}
+
+// null when Git cannot say: the caller then treats the clone as shared. A real
+// listing always names at least this checkout, so a count below one means the
+// output was unusable and is treated exactly like a failed call.
+const worktreeCount = (targetRoot) => {
+  try {
+    const count = execFileSync('git', ['-C', targetRoot, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter((line) => line.startsWith('worktree ')).length
+    return count < 1 ? null : count
+  } catch { return null }
+}
+
+// patterns === null removes the block (switch to tracked); the file is left
+// alone when it holds no block. The block is shared by every worktree of the
+// clone: with more than one worktree it is only widened (union), and removal is
+// refused. Only the block and the separator the installer adds are ever touched.
+// Returns the patterns now in force, or null when no block is written.
+const prepareExclude = (plans, targetRoot, patterns) => {
+  const target = excludeTarget(targetRoot)
+  if (lstatOrNull(target)?.isSymbolicLink()) fail('UNSAFE_PATH', `${EXCLUDE_LABEL}: destination is a symlink`)
+  let current = ''
+  try { current = fs.readFileSync(target, 'utf8') } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${EXCLUDE_LABEL}: cannot read destination: ${error.message}`) }
+  const { start, finish } = locateExcludeBlock(current)
+  if (patterns === null && start < 0) return null
+  const count = worktreeCount(targetRoot)
+  const unknown = count === null
+  const shared = unknown || count > 1
+  if (patterns === null && shared) fail('BLOCK_CONFLICT', unknown
+    ? `${EXCLUDE_LABEL}: the number of worktrees could not be determined (git worktree list gave no usable answer), so the exclude block is treated as shared and cannot be removed here; edit ${EXCLUDE_LABEL} by hand to remove it`
+    : `${EXCLUDE_LABEL}: the exclude block is shared with other worktrees of this clone, so one checkout cannot remove it; edit ${EXCLUDE_LABEL} by hand to narrow it`)
+  try { fs.accessSync(lstatOrNull(target) ? target : path.dirname(target), fs.constants.W_OK) } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${EXCLUDE_LABEL}: cannot write destination: ${error.message}`) }
+  let content
+  let written = patterns
+  if (patterns === null) {
+    // Exactly the block, its line ending, and the one blank separator line that
+    // insertion adds; every other byte stays as it was.
+    let before = current.slice(0, start)
+    let after = current.slice(finish + EXCLUDE_END.length)
+    if (after.startsWith('\n')) after = after.slice(1)
+    if (before.endsWith('\n\n')) before = before.slice(0, -1)
+    content = `${before}${after}`
+  } else {
+    if (shared && start >= 0) {
+      const existing = current.slice(start + EXCLUDE_BEGIN.length, finish).split('\n').filter(Boolean)
+      written = [...new Set([...existing, ...patterns])]
+    }
+    const block = `${EXCLUDE_BEGIN}\n${written.join('\n')}\n${EXCLUDE_END}`
+    if (start >= 0) content = `${current.slice(0, start)}${block}${current.slice(finish + EXCLUDE_END.length)}`
+    else if (!current) content = `${block}\n`
+    else content = `${current}${current.endsWith('\n') ? '' : '\n'}\n${block}\n`
+  }
+  plans.push({ type: current ? (content === current ? 'unchanged' : 'update') : 'create', relative: EXCLUDE_LABEL, target, content: Buffer.from(content), exclude: true })
+  return { patterns: written, shared, unknown }
+}
+
+const shellQuote = (value) => /^[\w@%+=:,./-]+$/u.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`
+
+// Read-only: lists tracked files the mode excludes. The installer never
+// untracks. A failed `git ls-files` is reported, never dropped.
+const trackedExcluded = (targetRoot, patterns) => {
+  const paths = []
+  const failed = []
+  for (const pattern of patterns) {
+    const relative = pattern.replace(/^\//u, '').replace(/\/$/u, '')
+    const glob = relative.includes('*')
+    let listed
+    try { listed = execFileSync('git', ['-C', targetRoot, 'ls-files', '-z', '--', `:(${glob ? 'glob' : 'literal'})${relative}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean) } catch { failed.push(pattern); continue }
+    if (glob) paths.push(...listed)
+    else if (listed.length) paths.push(relative)
+  }
+  return { paths: [...new Set(paths)], failed }
+}
+
+const trackedReport = (paths) => `Warning: ${paths.length} excluded path${paths.length === 1 ? ' is' : 's are'} already tracked by Git, and an exclusion does not untrack: ${paths.join(', ')}
+To stop tracking them (the files stay on disk), run:
+  git rm -r --cached -- ${paths.map(shellQuote).join(' ')}
+The installer does not run this, stage, or commit anything.`
 
 const fetchText = async (base, relative) => {
   const response = await fetch(`${base.replace(/\/$/u, '')}/${relative}`)
@@ -253,7 +374,7 @@ const applyPlans = (plans, targetRoot, dryRun) => {
     process.stdout.write(`${dryRun ? 'Would ' : ''}${plan.type} ${plan.relative}\n`)
     if (!dryRun) {
       if (plan.type === 'remove') fs.unlinkSync(path.join(targetRoot, plan.relative))
-      else atomicWrite(path.join(targetRoot, plan.relative), plan.content)
+      else atomicWrite(plan.target ?? path.join(targetRoot, plan.relative), plan.content)
     }
   }
 }
@@ -263,6 +384,7 @@ const main = async (values) => {
   if (isSourceRepository(targetRoot)) fail('SOURCE_REPOSITORY_TARGET', 'refusing to install into the Spec Driven Workflow source repository')
   const manifest = readManifest(targetRoot)
   const tools = selectedTools(values.tools, manifest, values.command)
+  const mode = modeOf(values, manifest)
   const source = await loadSource(values)
   if (!source.remote && path.resolve(source.root) === path.resolve(targetRoot) && isSourceRepository(source.root)) fail('SOURCE_REPOSITORY_TARGET', 'source and target are the same Spec Driven Workflow source repository')
   const readFile = (relative) => readSourceFile(source, relative)
@@ -320,7 +442,17 @@ const main = async (values) => {
     // that the managed-block path adds for AGENTS.md.
     prepareFile(plans, targetRoot, destination, `${bootstrapBlock()}\n`, manifest)
   }
-  prepareBlock(plans, targetRoot, 'AGENTS.md', bootstrapBlock(), manifest)
+  // local-only never edits AGENTS.md: an existing block stays (and its recorded
+  // hash is kept so a later switch back still recognizes it).
+  const keptAgentsHash = mode === 'local-only' ? manifest?.blocks?.['AGENTS.md'] : undefined
+  if (mode !== 'local-only') prepareBlock(plans, targetRoot, 'AGENTS.md', bootstrapBlock(), manifest)
+  const exclusion = mode !== 'tracked'
+    ? prepareExclude(plans, targetRoot, excludePatterns(mode, tools))
+    : (values.mode || manifest?.mode) ? prepareExclude(plans, targetRoot, null) : null
+  const patterns = exclusion?.patterns ?? []
+  // The tracked-paths report follows this checkout's own mode, never a block
+  // another worktree widened.
+  const ownPatterns = excludePatterns(mode, tools)
 
   if (manifest) {
     for (const relative of Object.keys(manifest.files)) {
@@ -336,8 +468,8 @@ const main = async (values) => {
   }
 
   const files = {}
-  for (const plan of plans) if (!plan.block && !plan.seed && plan.type !== 'remove') files[plan.relative] = plan.hash
-  const blocks = { 'AGENTS.md': sha256(bootstrapBlock()) }
+  for (const plan of plans) if (!plan.block && !plan.seed && !plan.exclude && plan.type !== 'remove') files[plan.relative] = plan.hash
+  const blocks = mode === 'local-only' ? (keptAgentsHash ? { 'AGENTS.md': keptAgentsHash } : {}) : { 'AGENTS.md': sha256(bootstrapBlock()) }
   const nextManifest = {
     schema_version: 1,
     product: 'Spec Driven Workflow',
@@ -345,6 +477,7 @@ const main = async (values) => {
     installed_at: manifest?.installed_at ?? new Date().toISOString(),
     source: { identity: source.identity, revision: source.remote ? null : gitRevision(source.root) },
     selected_tools: tools,
+    ...(mode === 'tracked' ? {} : { mode }),
     files,
     blocks,
   }
@@ -376,6 +509,14 @@ const main = async (values) => {
   }
   applyPlans(plans, targetRoot, values.dryRun)
   process.stdout.write(`${values.dryRun ? 'Dry run complete' : `${values.command} complete`} for tools: ${tools.join(',')}\n`)
+  if (values.dryRun && patterns.length) process.stdout.write(`Would exclude:\n${patterns.map((pattern) => `  ${pattern}`).join('\n')}\n`)
+  if (exclusion?.unknown) process.stdout.write(`Warning: could not determine the number of worktrees (git worktree list failed), so ${EXCLUDE_LABEL} is treated as shared: the block only widens and cannot be removed here.\n`)
+  if (exclusion?.shared) process.stdout.write(`Note: ${EXCLUDE_LABEL} is shared by every worktree of this clone, so the block only widens and the widest mode wins. To narrow it, edit ${EXCLUDE_LABEL} by hand.\n`)
+  const tracked = ownPatterns.length ? trackedExcluded(targetRoot, ownPatterns) : { paths: [], failed: [] }
+  for (const pattern of tracked.failed) process.stdout.write(`Warning: could not check whether ${pattern} is tracked (git ls-files failed); check it yourself with git ls-files.\n`)
+  if (tracked.paths.length) process.stdout.write(`${trackedReport(tracked.paths)}\n`)
+  if (mode === 'local-only') process.stdout.write(`${LOCAL_ONLY_WARNING}\n`)
+  if (keptAgentsHash) process.stdout.write('Note: AGENTS.md still carries an SDW block from an earlier mode; SDW did not edit it. You may remove it by hand.\n')
   const missing = missingContextFiles(targetRoot)
   if (missing.length) process.stdout.write(`${nextStepMessage(missing)}\n`)
 }

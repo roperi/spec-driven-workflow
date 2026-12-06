@@ -85,6 +85,46 @@ bash update.sh
 Updates preserve the selected tools from `.sdw/install.json` and refuse locally
 modified owned files. Read [reference.md](reference.md) for artifact commands.
 
+## Install modes
+
+`install.sh` and `update.sh` accept `--mode tracked|records-only|local-only`.
+The default, `tracked`, changes nothing about how SDW installs today. The other
+two keep SDW files out of Git by writing one marked block into the clone's
+`.git/info/exclude`; they do not edit `.gitignore`.
+
+- `tracked`: every SDW file is an ordinary project file.
+- `records-only`: the helper, prompts, templates, docs, and generated tool files
+  are excluded; `.sdw/work/`, `.sdw/project-context/`, `.sdw/install.json`, and
+  the `AGENTS.md` block stay trackable. Use it for private repositories only:
+  `install.json` records the source path, so a public repository uses
+  `local-only`.
+- `local-only`: all of `.sdw/`, the generated tool files, and the coordinator
+  skill folders are excluded, and no `AGENTS.md` block is written. The install
+  warns that the records now live only on this machine.
+
+Limits to know before you choose:
+
+- The exclusion is local to this clone, and
+  a fresh clone has neither the exclusion nor, in `local-only`, any SDW. A
+  `local-only` clone has no manifest, so reinstall with
+  `bash update.sh --tools <tools> --mode local-only`. Omitting
+  `--mode` installs `tracked`, which writes the `AGENTS.md` block and leaves
+  every SDW file stageable. A `records-only` clone recovers with plain
+  `update.sh`, because its manifest is tracked.
+- There is one exclude block shared by every worktree of the clone, while each
+  checkout records its own mode. With more than one worktree the block only
+  widens, so the widest mode wins; removing it with `--mode tracked` is refused,
+  and you narrow it by editing `.git/info/exclude` by hand.
+- In `local-only` the records exist only on this machine: you must back them up
+  yourself.
+- An exclusion does not untrack. If SDW paths are already tracked, the install
+  lists them with the exact `git rm -r --cached -- <paths>` command and does not
+  run it, stage, or commit.
+- `update.sh` keeps the recorded mode; `update.sh --mode <mode>` switches it, and
+  `--mode tracked` removes the block. Switching to `local-only` leaves an
+  existing `AGENTS.md` block in place and tells you so; remove it by hand if you
+  want.
+
 ## Starting from an idea
 
 If you begin with an idea rather than an objective in a repository, follow
