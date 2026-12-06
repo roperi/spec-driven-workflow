@@ -19,7 +19,10 @@ plan → implement → validate → review → deliver
 ```
 
 `sdw.plan` writes the scope, specification, plan, and tasks in one stage and
-stops once, for your approval of the plan. When you are unsure whether the work
+stops once, for your approval of the plan. The first normal work item in a
+project also drafts its project context (a constitution and technical context)
+and stops once, before the scope, for your approval of those files, which you may
+decline instead. When you are unsure whether the work
 is worth doing, it can open with an optional assess step that ends in a go,
 clarify, or stop decision for you.
 

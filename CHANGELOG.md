@@ -5,6 +5,31 @@ file.
 
 ## [Unreleased]
 
+- Agents no longer reword, narrow, or widen your recorded `## Agreement` in
+  `next.md`. New authority or a changed condition is added beside your words with
+  its source, and unclear words come back to you. No helper check changes.
+
+- **BREAKING**: Project context is now part of normal planning. The
+  constitution worksheet proposes six written default engineering articles (Test
+  First, Library First, Command-Line Interface, Simplicity, No Needless
+  Abstraction, Verify Against Real Things) that you keep, adapt, or reject with a
+  reason, plus at most three of your own; process rules that SDW already
+  enforces are no longer articles, and the technical-context worksheet gains
+  `Working agreements`. Agents now read both context files: `reads` and `resume`
+  list them, `sdw.implement`, `sdw.validate`, and `sdw.review` read the
+  constitution itself, and the `AGENTS.md` block says to read both before
+  changing code (it does not start SDW). After you run `update`, a project
+  missing either file, or holding a draft that still has a `TODO`, `TBD`, or
+  `FIXME` line, fails `check <work> plan` for normal work until you approve both
+  files or decline by having the agent record
+  `Status: declined - YYYY-MM-DD - <reason>` in `.sdw/project-context/README.md`.
+  Planning drafts both files with you and stops once for your approval before
+  writing the scope. Compact work, closing work, handoffs, and completed items
+  are not blocked; other checks, `start`, and `resume` only warn. A draft no
+  longer requires a plan's Constitution Check; a finished constitution does.
+  `install` and `update` print the next step while context is missing and never
+  create or change your context files. Existing context files are not edited.
+
 - **NEW**: A work item can now be delivered through several pull requests.
   When your plan splits the work, `sdw.plan` records the slices, their order, and
   which pull request is the last. Each earlier pull request is delivered without

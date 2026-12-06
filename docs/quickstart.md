@@ -19,13 +19,16 @@ initial artifacts; you do not need to initialize the helper separately.
 
 A fresh install seeds `.sdw/project-context/README.md` with
 `Status: not configured` so the gap is visible; it is a notice, not project law.
-For a new or non-trivial project, the first session checks for project context
-there — a constitution of durable, checkable articles and a technical context.
-If none is recorded it asks a few plain-language questions and records a minimal
-version from the shipped guidance templates, or records a context posture in
-`scope.md` if you defer. Once a constitution exists, each normal plan must carry
-a `## Constitution Check` naming the applicable articles. Trivial edits in a
-repository whose conventions are already visible do not need this.
+Install and update also print the next step while it is missing. For normal
+work, the first session checks for project context there — a constitution of
+durable, checkable articles and a technical context. If either is missing it
+drafts both with you, proposes each default article for you to keep, adapt, or
+reject, and stops once for your approval before writing the scope. You may
+decline instead, and the agent then records
+`Status: declined - YYYY-MM-DD - <reason>` in that README on your word. Until you approve
+or decline, `check <work> plan` fails. Once a finished constitution exists, each
+normal plan must carry a `## Constitution Check` naming the applicable articles.
+Compact work does not need this.
 
 For a terminal command instead:
 

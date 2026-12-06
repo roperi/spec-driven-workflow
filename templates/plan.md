@@ -13,8 +13,8 @@ TODO: read `.sdw/project-context/constitution.md` and `technical-context.md`
 and replace this guidance. Name the applicable constitution articles and how the
 approach satisfies them; the technical-context facts that constrain the approach
 (stack, commands, boundaries); and any exception with its rationale, owner, and
-validation evidence. With no recorded constitution, state the context posture
-from `scope.md` and why there is nothing to check. See the project-context rule
+validation evidence. A declined project, or one whose constitution is not yet
+approved, has no constitution to check; say so. See the project-context rule
 in `.sdw/agents/shared/workflow.md`.
 
 ## Verification Approach

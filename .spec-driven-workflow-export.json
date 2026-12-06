@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "f189cbe6f24393dca142c3a6bb9efa02091d2dbb10f45e8f5685acea825f79bc",
+  "export_tree_sha256": "bec23a8b8bc36097b208521e6fffcdf19a8ad009469b32087020d814d795598d",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "fb88e48c7f398d74bd365292f592cde496a17c0c36267ca48db94cb478574294"
+      "sha256": "cf8b5be86e48a10532a9ca9d1741fa844cc1f7e79de32cf76ab1cbb1f73b68a6"
     },
     {
       "mode": "0644",
@@ -29,7 +29,7 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "c12f05ea2f847113e2d5905b3ab639af9c13b1a4f47e248064ee6ec3ac8f4c8d"
+      "sha256": "5fb8fcd22a303ab63c6af9a7d65698f83d68b0bcd14070f4da1e5a856c7c15f6"
     },
     {
       "mode": "0664",
@@ -37,14 +37,14 @@
       "sha256": "cf351b81a013b0581ba2c289204bb90dce5fe674facd64bab09a52348cf8bb4f"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "agents/sdw.implement.md",
-      "sha256": "2d60d6227a1871afe2cf737b685cf3f36c17d6c14f13ea2a18c18bad1150aebf"
+      "sha256": "b9b69432bb649af2721659ec3605d0e57f87895d5fe9ea6d46bc18a94e6aa4e9"
     },
     {
       "mode": "0664",
       "path": "agents/sdw.plan.md",
-      "sha256": "b23e1b950163acea5729180ec4c64784bb99e9583dbd4003ea7864fc3e2c0226"
+      "sha256": "aaad4dfd053936499188ffc10d270f9257ef275a9a4ca11cb120f08c85ca216f"
     },
     {
       "mode": "0664",
@@ -54,22 +54,22 @@
     {
       "mode": "0664",
       "path": "agents/sdw.review.md",
-      "sha256": "0ae51125cfc19fc2fc136cb16eff8dc49925cffe90e690e63586c70603255f0f"
+      "sha256": "3bc9d15d7c839a1a9214c1a75fb9204964f705ad573119e42ba017a775fd127e"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "agents/sdw.validate.md",
-      "sha256": "8f0959ff8840aba7f41590b2569f8b8131c676de0c53e6f7182d62a2d37b4e67"
+      "sha256": "fdd9c9b9eb85f0ae9db971526654bd48dcc022578e45c3597ee4a110e37ed179"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "agents/sdw.workflow.md",
-      "sha256": "9ce38f11cc94578981d6286286f765caf9f1c691739bb34a06b934010f6ca470"
+      "sha256": "571c9fb011ec5f48357c71511b8df69bb4e342014a9688161149ab981e76ce87"
     },
     {
       "mode": "0664",
       "path": "agents/shared/workflow.md",
-      "sha256": "9ff088ff0b94929ffb326a5a075e502b2585fbfffc26926d16879eedbb78f0ef"
+      "sha256": "984171d8e82c3d2f4ba196552bf3bbd63f200dd836327205538b6689f2a07234"
     },
     {
       "mode": "0644",
@@ -82,9 +82,9 @@
       "sha256": "d4353eba1cfe0b5469c5d19545bef8024452914fccdc44cfa00c8c7ca2b776af"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "docs/customization.md",
-      "sha256": "dcd277a6ff436b211879af5aa12b3ef0324aae638eb475fc992072ad7fe3a805"
+      "sha256": "b38ad0f572ab929484818897eb7a6be12543ad2c88322a6f80f8554de4d65e69"
     },
     {
       "mode": "0644",
@@ -92,14 +92,14 @@
       "sha256": "1fec3134db6d57e01587b9435576719e558ff01a70a1d3a45fd84cbfd15ac81a"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "docs/quickstart.md",
-      "sha256": "195de9d13c435897eb6be430d2bd808232e6fdbf520ccf8ad00ce7a2a5859157"
+      "sha256": "7eca3afa6dacce531792efd42aca9e229e1a8f4ddc60a43fcfc0b4c213188b77"
     },
     {
       "mode": "0664",
       "path": "docs/reference.md",
-      "sha256": "7b00605bbc95160b7a54342939652bc7c4840fe6db60c862e64eaaa933008f03"
+      "sha256": "54b66a55da560c6fe0be83e6e692ddfa9ab02649bef0e1b4823c7bdc679bd062"
     },
     {
       "mode": "0644",
@@ -117,9 +117,9 @@
       "sha256": "648da094777b79469bb6b4a9537670c5ab8988f294513389a7d7028fdc5e6c69"
     },
     {
-      "mode": "0755",
+      "mode": "0775",
       "path": "runtime/installer.mjs",
-      "sha256": "b48197d0106a46afaf0c49b8d37762bdf647d3db326fd11a8a1fae37061c6f32"
+      "sha256": "6a9caa3caaa1639a7fa4b9eb81e75508e362b8e2b9c234bf9080f6b5e8c84b83"
     },
     {
       "mode": "0644",
@@ -129,7 +129,7 @@
     {
       "mode": "0664",
       "path": "runtime/sdw.mjs",
-      "sha256": "f7b94b252fc75188d6c5b1d6ce7dc01680cb8050cbb5b3bbef84f30d6d1985b8"
+      "sha256": "cabe4748f9776277128f01bfc3288bb57a848a4c760af4fc27e22459ee14e486"
     },
     {
       "mode": "0755",
@@ -142,9 +142,9 @@
       "sha256": "3622a454706d382bbdbe94eaab09fd8005e84910346dcb663b269c1df71a17b9"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/constitution.md",
-      "sha256": "ea9aa0680e16c515e0e4bae711b9bbbd38492e147c7bca47b463ab7543d3d12b"
+      "sha256": "98849d0723272dea07e8c85ac6026938b1eedb318ff3af90852c0b30e8ad7e40"
     },
     {
       "mode": "0644",
@@ -152,9 +152,9 @@
       "sha256": "77c51dc10a5df492d4cd7a5dcd3fdc7a16541b30ead2bdfb44510d6e251723b7"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/plan.md",
-      "sha256": "e4ed1519bfe3cc685dd8fd6a5a3b359ca99e92f8b873a8ea815f7abb865b4f0a"
+      "sha256": "d5408f1a3436ac931979b54bf29700b49af162d45db6cbd4214d57e68a3d6068"
     },
     {
       "mode": "0644",
@@ -182,9 +182,9 @@
       "sha256": "81aca44242597211f540a403e754a36819e89ca20c21b124107c898e0e2bd5af"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/technical-context.md",
-      "sha256": "8f51ecd9e07464003f160183ac39878d6a6306eaccdf832ea1aaa8e16b01cbb5"
+      "sha256": "066063cc1f10dd20bb6d5b7a012955288701bc44fdd4e12b3cc35d340a502477"
     },
     {
       "mode": "0644",

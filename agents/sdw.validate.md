@@ -12,6 +12,9 @@ test counts; keep simulations, automated checks, real service acceptance, and
 human demonstrations distinct, and apply the shared review guidance in
 `.sdw/agents/shared/workflow.md`.
 
+Read the constitution itself before validating, under the project-context rule
+in `.sdw/agents/shared/workflow.md`.
+
 Apply the shared retention rule in `.sdw/agents/shared/workflow.md` §Records
 when adding evidence.
 
