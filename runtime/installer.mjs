@@ -28,10 +28,12 @@ SDW reads this directory for durable project context:
 - \`technical-context.md\` — stack, repository map, authoritative commands, and
   hard boundaries.
 
-The first non-trivial SDW work item establishes the minimum from
-\`.sdw/templates/constitution.md\` and \`.sdw/templates/technical-context.md\`, or
-records a context posture in its \`scope.md\` under Constraints. Trivial bounded
-work does not need this ceremony.
+Normal SDW work needs both files before scope. Planning drafts them from
+\`.sdw/templates/constitution.md\` and \`.sdw/templates/technical-context.md\`
+with you and stops once for your approval; until then \`check <work> plan\`
+blocks. Compact work does not need them. To decline project context, ask the
+agent to record the line \`Status: declined - YYYY-MM-DD - <reason>\` here; only
+the owner decides that, and it lifts the block.
 
 This directory is user-owned. SDW reads it; install may seed this notice once
 when the directory is absent; install and update never create, overwrite, or
@@ -192,6 +194,11 @@ checks, and read-only resume. Read the shared lifecycle instructions at
 Report to the user in plain language before technical detail, and keep material
 decisions, rejected alternatives, and risks visible.
 Respect explicit stops and preserve user-owned files, model settings, and unrelated configuration.
+
+Before changing code, read .sdw/project-context/constitution.md and
+.sdw/project-context/technical-context.md when they exist. A file whose approval
+line still starts with TODO: is an unapproved draft and does not bind. Reading
+them does not activate SDW.
 ${END}`
 
 const replaceBlock = (current, block, expectedHash, relative, manifest) => {
@@ -369,7 +376,40 @@ const main = async (values) => {
   }
   applyPlans(plans, targetRoot, values.dryRun)
   process.stdout.write(`${values.dryRun ? 'Dry run complete' : `${values.command} complete`} for tools: ${tools.join(',')}\n`)
+  const missing = missingContextFiles(targetRoot)
+  if (missing.length) process.stdout.write(`${nextStepMessage(missing)}\n`)
 }
+
+// Presence only: a context file counts when it is a regular file reached
+// without a symlink. A decline is the exact README line the helper reads. The
+// installer never creates the files and never judges whether they are finished.
+const CONTEXT_FILES = ['constitution.md', 'technical-context.md']
+const DECLINE_LINE = /^Status: declined - \d{4}-\d{2}-\d{2} - \S.*$/mu
+
+const regularContextFile = (targetRoot, name) => {
+  let current = targetRoot
+  for (const part of ['.sdw', 'project-context', name]) {
+    current = path.join(current, part)
+    const stat = lstatOrNull(current)
+    if (!stat || stat.isSymbolicLink()) return null
+  }
+  return lstatOrNull(current)?.isFile() ? current : null
+}
+
+const missingContextFiles = (targetRoot) => {
+  const missing = CONTEXT_FILES.filter((name) => !regularContextFile(targetRoot, name))
+  if (!missing.length) return []
+  const readme = regularContextFile(targetRoot, 'README.md')
+  if (readme) {
+    try { if (DECLINE_LINE.test(fs.readFileSync(readme, 'utf8'))) return [] } catch { /* unreadable: not a decline */ }
+  }
+  return missing
+}
+
+const nextStepMessage = (missing) => `Next step: project context is not established (missing: ${missing.map((name) => `.sdw/project-context/${name}`).join(', ')}).
+Start an SDW work item: planning drafts both files with you and stops once for your approval before writing scope; until then \`check <work> plan\` blocks.
+To decline project context, the owner asks the agent to record \`Status: declined - YYYY-MM-DD - <reason>\` in .sdw/project-context/README.md.
+Install and update never create these files.`
 
 const nativeRelative = (tool, agent) => {
   if (tool === 'codex') return `.codex/agents/${agent.replace(/\.md$/u, '.toml')}`

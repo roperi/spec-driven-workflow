@@ -202,25 +202,88 @@ const meaningfulSection = (content, heading) => {
   return body.join('\n').trim()
 }
 
-// Conditional structural gate: when the work item's checkout has a regular
-// .sdw/project-context/constitution.md, plan.md must carry a meaningful
-// '## Constitution Check'. Presence and unfinished-template content only; the
-// helper never judges which articles apply or whether the plan complies.
-const constitutionCheckErrors = (workDir, planContent) => {
+// Project context presence (issue #465). The helper checks shape only: a
+// context file is "finished" when it is a regular file, reached without a
+// symlink, not empty, free of the worksheet usage comment, and free of any line
+// starting TODO, TBD, or FIXME (inside code fences too). It never judges
+// content. Known limit: deleting the approval line from an unfinished draft
+// makes it look finished; the owner's approval is not inferred from the file.
+const PROJECT_CONTEXT_NAMES = Object.freeze(['constitution.md', 'technical-context.md'])
+const CONTEXT_PLACEHOLDER_LINE = /^[ \t]*(?:TODO|TBD|FIXME)\b/mu
+const CONTEXT_USAGE_COMMENT = /HOW TO USE THIS TEMPLATE/u
+const CONTEXT_DECLINE_LINE = /^Status: declined - (\d{4}-\d{2}-\d{2}) - (\S.*)$/mu
+
+const contextFinished = (content) => content.trim() !== '' && !CONTEXT_PLACEHOLDER_LINE.test(content) && !CONTEXT_USAGE_COMMENT.test(content)
+
+// 'ok' | 'missing' | 'unfinished' | 'unsafe', plus the content when readable.
+const contextFileState = (root, name) => {
+  const parts = ['.sdw', 'project-context', name]
+  let current = root
+  for (const [index, part] of parts.entries()) {
+    current = path.join(current, part)
+    let stat
+    try { stat = fs.lstatSync(current) } catch (error) { return { state: error.code === 'ENOENT' || error.code === 'ENOTDIR' ? 'missing' : 'unsafe' } }
+    if (stat.isSymbolicLink()) return { state: 'unsafe' }
+    if (index < parts.length - 1 ? !stat.isDirectory() : !stat.isFile()) return { state: 'unsafe' }
+  }
+  let content
+  try { content = fs.readFileSync(current, 'utf8') } catch { return { state: 'unsafe' } }
+  return { state: contextFinished(content) ? 'ok' : 'unfinished', content }
+}
+
+const contextDeclined = (root) => {
+  const readme = contextFileState(root, 'README.md')
+  if (readme.content === undefined) return null
+  const match = readme.content.match(CONTEXT_DECLINE_LINE)
+  return match ? match[0].trim() : null
+}
+
+// null outside a Git checkout, where behavior is unchanged.
+const projectContextStatus = (workDir) => {
   const root = (() => {
     try { return execFileSync('git', ['-C', workDir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return null }
   })()
-  if (!root) return []
-  let hasConstitution = false
-  try {
-    let current = root
-    for (const part of ['.sdw', 'project-context']) {
-      current = path.join(current, part)
-      if (!fs.lstatSync(current).isDirectory()) return []
-    }
-    hasConstitution = fs.lstatSync(path.join(current, 'constitution.md')).isFile()
-  } catch { return [] }
-  if (!hasConstitution) return []
+  if (!root) return null
+  const files = PROJECT_CONTEXT_NAMES.map((name) => ({ name, ...contextFileState(root, name) }))
+  const problems = files.filter((file) => file.state !== 'ok')
+  return { root, files, problems, declined: contextDeclined(root) }
+}
+
+const contextProblemLines = (status) => status.problems.map(({ name, state }) => {
+  const what = state === 'missing' ? 'is missing' : state === 'unfinished' ? 'is unfinished (it still has a line starting TODO, TBD, or FIXME, or the worksheet usage comment)' : 'is unsafe (a symlink or not a regular file)'
+  return `.sdw/project-context/${name} ${what}`
+})
+
+const CONTEXT_WAYS_FORWARD = 'establish or finish it with the owner and have the owner approve it, or, only on the owner\'s word, record the line \'Status: declined - YYYY-MM-DD - <reason>\' in .sdw/project-context/README.md'
+
+// Blocking errors for a normal item's planning check.
+const projectContextBlockErrors = (status) => {
+  if (!status || status.declined || !status.problems.length) return []
+  return contextProblemLines(status).map((line) => `project context: ${line}; ${CONTEXT_WAYS_FORWARD}`)
+}
+
+// Warning lines (never a failure) for every other activity, start, and resume.
+const projectContextWarnings = (status) => {
+  if (!status) return []
+  if (status.declined) return [`Project context: declined (${status.declined}); owner decision, not inferred approval`]
+  if (!status.problems.length) return []
+  return [`Warning: project context is not established: ${contextProblemLines(status).join('; ')}. Planning establishes both files before scope; ${CONTEXT_WAYS_FORWARD}`]
+}
+
+// Completed items are not reopened: resume shows only a recorded decline for them.
+const projectContextResumeLines = (status, complete) => (complete && !status?.declined ? [] : projectContextWarnings(status))
+
+// Conditional structural gate: when the work item's checkout has a finished
+// regular .sdw/project-context/constitution.md, plan.md must carry a meaningful
+// '## Constitution Check'. A draft (unfinished) does not bind, so it requires
+// nothing; the presence block above handles it. Presence and unfinished-template
+// content only; the helper never judges which articles apply or whether the
+// plan complies.
+const constitutionCheckErrors = (workDir, planContent) => {
+  const status = projectContextStatus(workDir)
+  if (!status) return []
+  const constitution = status.files.find((file) => file.name === 'constitution.md')
+  if (constitution.state !== 'ok') return []
   const reason = 'this checkout has .sdw/project-context/constitution.md'
   const body = meaningfulSection(planContent, 'Constitution Check')
   if (body === null) return [`plan.md: missing required section '## Constitution Check' because ${reason}; name the applicable articles or record why the plan predates the constitution`]
@@ -1451,7 +1514,7 @@ const start = (args) => {
       created.push(artifact)
     }
   }
-  return `Started ${workDir}\nRecord format: ${format}\nCreated: ${created.join(', ') || '(none)'}\nPreserved: ${preserved.join(', ') || '(none)'}`
+  return [`Started ${workDir}\nRecord format: ${format}\nCreated: ${created.join(', ') || '(none)'}\nPreserved: ${preserved.join(', ') || '(none)'}`, ...projectContextWarnings(projectContextStatus(workDir))].join('\n')
 }
 
 const initialScopeArtifact = (objective) => initialScope(objective)
@@ -1738,10 +1801,16 @@ const check = (workDirValue, activity) => {
   if (format === 'normal' && planReport && !planReport.errors.some((error) => error.includes('missing or unreadable')) && !CLOSURE_ACTIVITIES.has(activity) && activity !== 'handoff') {
     errors.push(...constitutionCheckErrors(workDir, planReport.content))
   }
+  // Presence of project context: blocks only a normal item's planning check.
+  // Compact work, closure, handoff, and completed items are exempt; any other
+  // activity warns. Outside a Git checkout nothing changes.
+  const contextStatus = format === 'normal' && !CLOSURE_ACTIVITIES.has(activity) && activity !== 'handoff' && row?.record?.status !== 'complete' ? projectContextStatus(workDir) : null
+  if (contextStatus && activity === 'plan') errors.push(...projectContextBlockErrors(contextStatus))
+  const contextWarnings = contextStatus && activity !== 'plan' ? projectContextWarnings(contextStatus) : []
   const layout = layoutWarning(workDir)
   const evidence = evidenceBudgetWarning(workDir)
   if (errors.length) {
-    return [`Check failed for ${activity}:`, ...errors.map((error) => `- ${error}`), ...(layout ? [layout] : []), ...(evidence ? [evidence] : [])].join('\n')
+    return [`Check failed for ${activity}:`, ...errors.map((error) => `- ${error}`), ...contextWarnings, ...(layout ? [layout] : []), ...(evidence ? [evidence] : [])].join('\n')
   }
   const progressReport = reports.find((report) => report.artifact === 'tasks.md')
   const progress = progressReport ? taskProgress(progressReport.content) : null
@@ -1760,6 +1829,7 @@ const check = (workDirValue, activity) => {
   return [
     `Check passed for ${activity} (${format} records): ${reports.map((report) => report.artifact).join(', ')}${suffix}${nextNote}${assuranceNote}${durabilityNote}`,
     ...(durability?.notes ?? []),
+    ...contextWarnings,
     ...(layout ? [layout] : []),
     ...(evidence ? [evidence] : []),
   ].join('\n')
@@ -2211,10 +2281,36 @@ const resolveNamedLocator = (token, workDir, checkoutRoot) => {
 // exhaustive grant of authority and not an unconditional stop-and-ask gate.
 const READ_EXPANSION_GUIDANCE = 'Follow explicit pointers named by a current record when the saved responsibility requires them; do not enumerate the work-item directory or read archived handoffs.'
 
+// Project context is read by every responsibility, so the work item's own
+// checkout (never a sibling or main checkout) contributes both files without a
+// record naming them. Absence is silent; a symlink at the file or at any
+// component below the checkout root is diagnosed and never authorized.
+
+const projectContextReads = (checkoutRoot) => {
+  const files = []
+  const diagnostics = []
+  if (!checkoutRoot) return { files, diagnostics }
+  for (const name of PROJECT_CONTEXT_NAMES) {
+    const parts = ['.sdw', 'project-context', name]
+    const target = path.join(checkoutRoot, ...parts)
+    const linked = parts.some((_, index) => {
+      try { return fs.lstatSync(path.join(checkoutRoot, ...parts.slice(0, index + 1))).isSymbolicLink() } catch { return false }
+    })
+    if (!linked) {
+      if (regularFile(target)) files.push(target)
+      continue
+    }
+    // Any symlink component is reported, including a dangling ancestor.
+    diagnostics.push(`Unsafe project context: ${parts.join('/')} (a path component is a symlink; not authorized)`)
+  }
+  return { files, diagnostics }
+}
+
 // The authorized read set for a work directory: the current records, the
-// explicit paths those records name, the next stage prompt, and the shared
-// lifecycle instructions. Paths are reported relative to the work directory;
-// unresolved, ambiguous and symlinked locators are returned as diagnostics.
+// project context files, the explicit paths those records name, the next stage
+// prompt, and the shared lifecycle instructions. Paths are reported relative to
+// the work directory; unresolved, ambiguous and symlinked locators are returned
+// as diagnostics.
 const authorizedReads = (workDir) => {
   const checkoutRoot = gitProbe(workDir, ['rev-parse', '--show-toplevel'])
   const lines = []
@@ -2231,6 +2327,10 @@ const authorizedReads = (workDir) => {
   for (const artifact of READ_ORDER) {
     if (Object.hasOwn(ARTIFACTS, artifact)) add(artifactPath(workDir, artifact))
   }
+
+  const context = projectContextReads(checkoutRoot)
+  for (const file of context.files) add(file)
+  diagnostics.push(...context.diagnostics)
 
   const tokens = []
   for (const artifact of READ_ORDER) {
@@ -2382,6 +2482,7 @@ const resume = (value) => {
       : ['Authorized reads: (no current records or named paths found)']),
     ...readDiagnostics,
     READ_EXPANSION_GUIDANCE,
+    ...projectContextResumeLines(projectContextStatus(workDir), resumeComplete),
     layoutWarning(workDir),
     evidenceBudgetWarning(workDir),
     'Resume is read-only; inspect and repair artifacts with explicit saves before continuing.',

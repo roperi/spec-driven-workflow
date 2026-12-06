@@ -354,26 +354,44 @@ and product direction to the roadmap or product docs. The technical-context
 template carries a greenfield note so a brand-new project records what is
 decided and marks the rest open rather than inventing commands. Both require
 every placeholder and guidance comment to be replaced with project-specific
-content. When useful context is absent for first non-trivial work, hardened, or
-cross-cutting work, `sdw.workflow`/`sdw.plan`
-elicit the minimum and record it here; trivial bounded changes are exempt. When
-the user defers, the assumed conventions and invariants are recorded as a context
-posture in `scope.md` under Constraints. A fresh install seeds only
-`.sdw/project-context/README.md` (`Status: not configured`) when the directory is
-absent; it is never recorded in `.sdw/install.json`, and install and update never
-create `constitution.md` or `technical-context.md`, touch an existing directory,
-or follow a symlinked path. `.sdw/project-context/` is user-owned.
+content. Normal work needs both files before scope: when either is missing or
+unfinished and the project has not declined, `sdw.workflow`/`sdw.plan` draft them
+with the owner, propose each default article, and stop once for the owner's
+approval of both files before writing scope. That adoption happens once per
+project and sits beside plan approval; compact work
+needs neither file. A drafted file keeps its `TODO:` approval line until the owner
+approves it, and a draft binds nothing. The owner may decline: only on the
+owner's word, the agent records the line
+`Status: declined - YYYY-MM-DD - <reason>` in `.sdw/project-context/README.md`,
+which lifts the planning block, stays visible in `resume`, and is never read as
+approval. A fresh install seeds only `.sdw/project-context/README.md`
+(`Status: not configured`) when the directory is absent; it is never recorded in
+`.sdw/install.json`. Install and update print the next step while either file is
+missing and no decline is recorded, and never create `constitution.md` or
+`technical-context.md`, touch an existing directory, or follow a symlinked path.
+`.sdw/project-context/` is user-owned. A linked worktree has project context only
+if the project tracks it in that checkout.
+
+For a normal work item, `check WORK_DIR plan` fails while either file is missing,
+unfinished (a line starting `TODO`, `TBD`, or `FIXME`, including inside a code
+fence, the worksheet's usage comment, or an empty file), or unsafe (a symlink or
+not a regular file), unless the README records the decline. The message names the
+file and both ways forward. Compact work, `handoff`, `deliver`, and completed
+items are not blocked; the other activities, `start`, and `resume` print a
+warning without changing their exit status. The helper checks shape only: it
+never reads approval from prose, and deleting the approval line from a draft
+makes it look finished.
 
 Plans carry a `## Constitution Check` (template guidance in
 `.sdw/templates/plan.md`): the applicable articles and how the approach satisfies
 them, technical-context constraints, and any exception with rationale, owner, and
-validation evidence; with no constitution, the `scope.md` posture. When the
-checkout has a regular `.sdw/project-context/constitution.md`, `check` (for the
-plan-bearing activities) and `resume` require that section to be present and
-meaningful; the helper checks structure only, never which articles apply or
-whether the plan complies, and compact work is unaffected. A plan that predates
-the constitution satisfies the check by saying so honestly, with an owner and
-evidence. The exact rule lives in the
+validation evidence; a declined project, or one whose constitution is not yet
+approved, has no constitution to check. When the checkout has a finished regular
+`.sdw/project-context/constitution.md`, `check` (for the plan-bearing activities)
+and `resume` require that section to be present and meaningful; the helper
+checks structure only, never which articles apply or whether the plan complies,
+and compact work is unaffected. A plan that predates the constitution satisfies
+the check by saying so honestly, with an owner and evidence. The exact rule lives in the
 [shared workflow instructions](../agents/shared/workflow.md), which are installed
 as `.sdw/agents/shared/workflow.md`.
 
@@ -471,8 +489,11 @@ observation does not establish reliable model compliance or improved efficiency.
 The resume command is read-only. It reports Git context, record fields, the
 named next prompt path, artifact availability, task progress, stop conditions,
 detectable inconsistencies, and the authorized read set. The `reads` command
-prints only that set: the current records plus the explicit paths those records
-name, the next stage prompt, and the shared lifecycle instructions. A named
+prints only that set: the current records, the checkout's own
+`.sdw/project-context/constitution.md` and `technical-context.md` when they are
+regular, non-symlink files (a symlinked one is diagnosed, never listed), the
+explicit paths those records name, the next stage prompt, and the shared
+lifecycle instructions. A named
 locator resolves against the work directory and the actual Git checkout root: an
 explicit `./` locator is work-relative only, one distinct safe file resolves, two
 distinct matches are an ambiguity diagnostic, and a symlinked path component or

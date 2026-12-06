@@ -10,8 +10,12 @@ not moved the outcome or a recurring repair, and change the diagnosis,
 decomposition, or approach under the shared continuing-by-evidence guidance in
 `.sdw/agents/shared/workflow.md`.
 
-Stay within the plan's `## Constitution Check` and its named exceptions under
-the project-context rule in `.sdw/agents/shared/workflow.md`.
+Read the constitution itself before editing, and stay within the plan's
+`## Constitution Check` and its named exceptions under the project-context rule
+in `.sdw/agents/shared/workflow.md`.
+
+Add to `next.md`, but never reword the owner's recorded agreement; see
+`.sdw/agents/shared/workflow.md` §Stopping and handoff.
 
 Make only the changes the agreement authorizes, using ordinary repository
 tools. Apply test-first development where relevant, including a failing

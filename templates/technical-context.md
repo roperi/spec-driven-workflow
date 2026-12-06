@@ -8,6 +8,13 @@ project-owned result to `.sdw/project-context/technical-context.md`, replace
 every placeholder with real content, and delete every comment (including this
 one).
 
+THE APPROVAL LINE (read this first)
+- `Review Status` has a line starting `TODO: OWNER APPROVAL PENDING`. Every
+  draft keeps that line as it is until the owner approves, even when everything
+  else is filled in. Do not replace it with a sentence saying approval is
+  pending or not yet given: the leading `TODO:` is what marks the file as
+  unfinished.
+
 WHAT TECHNICAL CONTEXT IS
 - The current, factual technical orientation for the repository: the stack,
   where things live, the commands that are authoritative, the environment that
@@ -38,18 +45,20 @@ HOW TO BUILD YOURS
    and checked, what tools and versions are required, and what must never be
    touched or committed.
 3. Prefer links to canonical documents over copied text.
-4. Delete TODO lines and comments when done; a saved technical context must
-   contain no template guidance and no unresolved placeholder.
+4. Delete comments and replace each TODO line as you resolve it; the approval
+   line goes last. An approved technical context must contain no template
+   guidance and no unresolved placeholder.
 -->
 
 ## Review Status
 
-<!-- Recommended. Keep dates in YYYY-MM-DD form. Example:
-     - Maintainer review: refreshed 2026-01-01
+<!-- Keep dates in YYYY-MM-DD form. Example after approval:
+     - Owner approval: 2026-01-01
      - Purpose: authoritative technical orientation for sessions and maintainers
      - Onboarding mode: greenfield | existing | migration -->
 
-TODO: last review date, purpose, and onboarding mode (or delete this section).
+TODO: OWNER APPROVAL PENDING. Keep this line, starting `TODO:`, in every draft; do not reword it as "pending" or "not yet given". Only after the owner approves, replace it with "Owner approval: YYYY-MM-DD."
+TODO: purpose and onboarding mode.
 
 ## Authoritative Guidance
 
@@ -102,6 +111,16 @@ TODO: required versions, tools, and prerequisites.
      irreversible actions without approval. State each boundary plainly. -->
 
 TODO: forbidden paths, data, systems, and actions.
+
+## Working agreements
+
+<!-- Record durable owner preferences and routines that hold across work items,
+     for example how the owner wants to be consulted or a recurring habit to
+     follow. Engineering principles belong in the constitution and how work is
+     delivered belongs under Delivery. Reference an existing project document
+     instead of copying it. -->
+
+TODO: durable owner preferences and routines, or "None recorded."
 
 ## Maintenance
 

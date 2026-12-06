@@ -89,6 +89,11 @@ sdw.review, sdw.deliver):
 
 ## Planning and assess
 
+**Specification first.** Before implementation, the specification (`spec.md`, or
+`work.md` for compact work) states the intended result, its acceptance criteria,
+and how they will be verified, in proportion to the work. When intended behavior
+changes, the specification changes first and the implementation follows.
+
 `sdw.plan` is one planning stage. It writes `scope.md`, `spec.md`, `plan.md`, and
 `tasks.md` in one run, opened by an optional `assess.md`; the records stay
 separate files and keep their own rules. Its stops are these:
@@ -102,6 +107,13 @@ gate only for the progression-loop exceptions, notably a material decision
 missing from the agreement, such as a scope that cannot be settled by reading. A
 user may still ask for an earlier boundary (scope only, plan before tasks,
 planning only); record it in `next.md` as a user-requested stop.
+
+**Adoption stop.** Adopting project context is once per project and sits before
+scope: when either context file is missing or unfinished and no decline is
+recorded, `sdw.plan` establishes both under the project-context rule and stops
+once for the owner's approval of both files before writing scope. Adoption is a
+second stop beside plan approval, not a replacement for it, and compact work does
+not need it.
 
 **Assess is optional.** Assess decides whether the work is worth doing — go,
 clarify, or stop — before any scope is written. Run it when the user asks, or
@@ -183,6 +195,7 @@ handoff never silently becomes implement.
 Recover the context that responsibility needs — current decisions, blockers,
 material rationale, relevant prior failed attempts, and explicit
 source/evidence locators — from the current records and the paths they name.
+The project context files of the checkout belong to that set.
 The read-only helper reports that bounded set (`node .sdw/sdw.mjs reads
 .sdw/work/<work-id>`); read only those paths: do not recursively enumerate the
 selected work-item directory or its `evidence/` tree, and do not read archived
@@ -213,6 +226,13 @@ review-only, plan-only, or other bounded instruction constrains only its own
 session. A missing reply is never approval. Publication, merge, deletion of
 alternatives, and migration of another project require actual applicable
 authority beyond a generic request.
+
+The owner's words in `## Agreement` are never reworded, narrowed, or widened by a
+later agent, including to tidy or clarify them. New authority, a stop, or a
+changed condition is a dated addition that names its source, placed beside the
+owner's words; if the owner's words are unclear or no longer fit, ask the owner.
+An override the owner states at plan approval is recorded the same way, with that
+statement as its source.
 
 Keep exactly one current handoff pointer. Update the owner, candidate, action,
 and authority in place, and link superseded history in the existing evidence and
@@ -648,48 +668,86 @@ new documents.
 A fresh install seeds only `.sdw/project-context/README.md` carrying
 `Status: not configured`. That notice is not project context: treat an absent
 directory, or one holding only that README, as no recorded context. Configured
-context means a real `constitution.md` and/or `technical-context.md`.
+context means a real `constitution.md` and `technical-context.md`.
 
 If useful context is absent:
 
-- For first non-trivial work, hardened work, or cross-cutting work, elicit the
-  minimum in plain language and record `.sdw/project-context/constitution.md`
-  and/or `.sdw/project-context/technical-context.md`, using
+- Normal work needs both files before scope. Elicit the minimum in plain
+  language and record `.sdw/project-context/constitution.md`
+  and `.sdw/project-context/technical-context.md`, using
   `.sdw/templates/constitution.md` and `.sdw/templates/technical-context.md` as
   shapes. A recorded constitution is durable project law governing how
   specifications become code, not operational procedure or product policy: a
-  short preamble plus a few project-specific articles in MUST/MUST NOT/SHOULD
-  form, then Enforcement and Amendments, with every article a checkable
-  principle rather than a procedure. Direct operational detail (commands, stack,
-  boundaries, data handling) to `technical-context.md` and product direction to
+  short preamble, the worksheet's default articles that the owner keeps or
+  adapts, at most three project articles in MUST/MUST NOT/SHOULD form, then the
+  Adoption Record, Enforcement, and Amendments. Every
+  article and amendment is a checkable principle rather than a procedure and
+  passes the worksheet's admission test. Direct operational detail (commands,
+  stack, boundaries, data handling) to `technical-context.md`, durable owner
+  preferences and routines to its `Working agreements`, and product direction to
   the roadmap or product docs. Record technical context as the present-day
   stack, repository map, authoritative commands, environment, and hard
   boundaries. Keep each concise; replace all template
-  guidance, placeholders, and TODO text with real content; do not invent a
+  guidance, placeholders, and TODO text with real content (the approval line
+  only once the owner approves); do not invent a
   principle, command, or boundary the project has not established, and record a
   genuine unknown as an open question. For a brand-new project, record only what
   is actually decided.
-- For a trivial bounded change in a repository whose conventions are already
-  visible, do not create context for ceremony.
+- Compact work needs neither file; do not create context for ceremony. Normal
+  work has no other exemption: it needs both files or a recorded decline.
 
-If the user declines or defers creation, record a short context posture in
-`scope.md` under Constraints naming the conventions, invariants, and assumptions
-the work relies on, and proceed only within that stated posture. Never claim a
-principle or invariant that was not established. A missing context file is not
-by itself an error once the posture is recorded.
+Adopting context is the owner's decision. Establishing them happens once per
+project: draft both files from the worksheets. Propose each default article and
+record the owner's keep, adapt, or reject, with a written reason for an
+adaptation or a rejection. Project size or having a single user is not a reason
+to adapt Library First or Command-Line Interface; recommend keeping them. A
+project with no library to build rejects both with that reason. Then stop once
+for the owner's approval of both files before writing scope. Normal work that
+finds both files finished does not stop again.
+
+A saved article holds only its rule and gate question. The `Adoption Record`
+lists only adapted and rejected defaults, by title, each with its reason. A
+default not listed there is kept, with its rule and gate word for word; any
+wording change is an adaptation. A rejected default is removed from the articles.
+
+Nothing in a drafted constitution or technical context is binding before the
+owner approves it, and until then each drafted file keeps its line starting
+`TODO:` for the approval; an unfinished draft requires no Constitution Check. Either file may reference existing project documents
+instead of copying them.
+
+The owner may decline project context. Only on the owner's word, record one line
+`Status: declined - YYYY-MM-DD - <reason>` in `.sdw/project-context/README.md`.
+It lifts the block below, stays visible in `resume`, and replaces any per-item
+context posture in `scope.md`; the helper never infers approval from it. Never
+claim a principle or invariant that was not established.
+
+`node .sdw/sdw.mjs check <work> plan` fails for a normal work item while either
+file is missing, unfinished, or unsafe and no decline is recorded; the message
+names the file and both ways forward. Unfinished means a line starting `TODO`,
+`TBD`, or `FIXME` (inside a code fence too), the worksheet's usage comment, or an
+empty file; the helper checks shape and never reads approval from prose. Compact
+work, closure, and handoff are not blocked; other activities, `start`, and
+`resume` only warn. Install and update print the next step while either file is
+missing and no decline is recorded, and never create the files.
 
 Before a plan is ready, read the recorded constitution and technical context
 and fill the plan's `## Constitution Check`: the applicable articles and how the
 approach satisfies them, the technical-context constraints, and any exception
-with rationale, owner, and validation evidence. With no constitution, record the
-`scope.md` context posture and why there is nothing to check. Implementation
+with rationale, owner, and validation evidence. A declined project, or one whose
+constitution is not yet approved, has no constitution to check; say so. Implementation
 stays within the agreed check, and review verifies it against the candidate; a
 missing, stale, or unjustified check is a finding. When the checkout has a
-regular `.sdw/project-context/constitution.md`, `node .sdw/sdw.mjs check`
+finished regular `.sdw/project-context/constitution.md`, `node .sdw/sdw.mjs check`
 requires a meaningful `## Constitution Check` in `plan.md`; it checks the
 section's presence and content only, never compliance. A plan recorded before
 the constitution existed satisfies it by honestly stating that the plan predates
 the constitution, with an owner and evidence.
+
+Implementation, validation, and review read the constitution itself when the
+checkout has one, not only the plan's `## Constitution Check`, which summarizes
+it and can be incomplete or stale. The helper's `reads` and `resume` list both
+context files of the work item's checkout. Listing or reading a draft does not
+make it binding.
 
 `.sdw/project-context/` is user-owned: SDW reads it and may create it
 deliberately. A fresh install may seed the single unconfigured README when the

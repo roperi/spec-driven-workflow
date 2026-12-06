@@ -13,13 +13,12 @@ Read `next.md`, the user's request, repository instructions, and the project's
 direction/constitution/technical context (`.sdw/project-context/` or equivalent
 project-owned documents — reuse them by reference, do not copy them into the
 work item). Apply the project-context rule in `.sdw/agents/shared/workflow.md`:
-discover existing context first (the seeded `Status: not configured` README is
-not context), establish the minimum when it is absent for non-trivial work, and
-record the context posture under Constraints when the user defers. Missing
-project direction is not proof of missing intent; read what exists and clarify
-material gaps in plain language without demanding a business brief, and do not
-manufacture a product strategy. Read only the code or documentation needed to
-plan.
+discover existing context first, and when either file is missing or unfinished
+and no decline is recorded, establish both files before the scope and stop once
+for the owner's approval before writing it. Missing project direction is not
+proof of missing intent; read what exists and clarify material gaps in plain
+language without demanding a business brief, and do not manufacture a product
+strategy. Read only the code or documentation needed to plan.
 
 ## Assess, when used
 

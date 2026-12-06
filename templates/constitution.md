@@ -7,10 +7,17 @@ This file is a shape and a worksheet, not your constitution. Write the
 project-owned result to `.sdw/project-context/constitution.md`, replace every
 placeholder with real content, and delete every comment (including this one).
 
+THE APPROVAL LINE (read this first)
+- `Review Status` has a line starting `TODO: OWNER APPROVAL PENDING`. Every
+  draft keeps that line as it is until the owner approves, even when everything
+  else is filled in. Do not replace it with a sentence saying approval is
+  pending or not yet given: the leading `TODO:` is what marks the file as
+  unfinished.
+
 WHAT A CONSTITUTION IS
-- The project's durable development law: the principles that govern how
-  specifications become code and that every scope, specification, plan, task,
-  implementation, validation, review, and release MUST satisfy.
+- The project's durable development law: the engineering principle set that
+  governs how specifications become code and that every scope, specification,
+  plan, task, implementation, validation, review, and release MUST satisfy.
 - Development law only, not operational procedure or product policy.
   Operational detail belongs in `technical-context.md`; product direction
   belongs in the roadmap or product docs.
@@ -22,45 +29,40 @@ WHAT IT IS NOT
 - Not an operational runbook or procedure. Commands, stack, service boundaries,
   and data handling are present-day technical reality and belong in
   `technical-context.md`.
-- Not product-domain policy. Product direction and domain policy belong in the
-  roadmap or product docs, not in development law.
-- Not a README, roadmap, product vision, architecture guide, or command list.
-  Those belong in `README.md`, the roadmap, `docs/`, and `technical-context.md`.
-- Not a record of the current task. Work-specific decisions belong in
+- Not a description of how the work is run. Workflow steps, approvals, and
+  record keeping are not articles.
+- Not product-domain policy, a README, a roadmap, an architecture guide, or a
+  design for the current task. Work-specific decisions belong in
   `.sdw/work/<work-id>/`.
 - Not a wish list. Generic statements such as "write good code" or "be secure"
   constrain nothing and dilute the binding rules.
 
-HOW SDW USES IT
-`sdw.plan` identifies the articles a work item must satisfy in its scope,
-specification, and plan; review rejects a violation unless the work records an
-approved exception with its rationale, owner, and evidence. An article no work can
-violate is noise, so prefer a few enforceable rules over a long list.
-
 HOW TO BUILD YOURS (GREENFIELD OR EXISTING)
 1. Read whatever already exists: `README.md`, `AGENTS.md`, `docs/`, any
-   roadmap, ADRs, issues, or design notes.
-2. Elicit the minimum from the user in plain language. Useful questions:
-   - What is this product for, and who uses it?
-   - What must never break, and what behavior is unacceptable?
-   - What must be true before a change is accepted (tests, review, checks)?
-   - What data, systems, or assets are off-limits, and what must never be
-     committed?
-   - Who authorizes merge, release, or publication?
-   - Which decisions, interfaces, or formats are locked, and why?
-   - How may this constitution change, and who approves it?
-3. Turn each answer into an article a reviewer could check. Use MUST, MUST NOT,
-   or SHOULD, and give the rationale when it is not obvious. State a principle
-   a reviewer can check, not a procedure; a step, command, or data-handling
-   routine belongs in `technical-context.md` or the product docs.
-4. Keep the article set small and enforceable. The named articles below are a
-   recommended starting set: rename, delete, merge, or add to fit the project,
-   then renumber in order.
-5. For a brand-new project with no decisions yet, record only the commitments
-   the user is actually making, and mark unresolved topics as open questions
-   instead of inventing principles.
-6. Delete TODO lines and comments when done. A saved constitution must contain
-   no template guidance and no unresolved placeholder.
+   roadmap, ADRs, issues, or design notes. Reference an existing project
+   document instead of copying it here.
+2. Propose each default article (I to VI) to the owner. Each is kept unless the
+   owner adapts or rejects it, and either of those needs a written reason.
+   Project size or having a single user is not a reason to adapt Library First
+   or Command-Line Interface: recommend keeping them. A project with no library
+   to build, such as a static site, rejects both with that reason.
+3. A saved article holds only its rule and gate question. A default that is not
+   listed in `Adoption Record` is kept, and its rule and gate stay as written
+   here, word for word. Any wording change is an adaptation: list it there.
+4. Delete a rejected default's whole article, heading included, and list it in
+   `Adoption Record`. Leave no empty or "not adopted" heading.
+5. Ask what else must hold in this product's engineering: what must never break,
+   which behavior is unacceptable, which boundaries or formats are locked, and
+   why. Add at most three project articles, only for answers that pass the
+   admission test under `Amendments`. State each as a principle
+   a reviewer can check, not a procedure, using MUST, MUST NOT, or SHOULD.
+6. Delete unused project slots and renumber the remaining articles in order.
+7. Do not invent a principle the project has not established; record an
+   unresolved topic as an open question outside the articles.
+8. Nothing here binds until the owner approves it.
+9. Delete comments and replace each TODO line as you resolve it; the approval
+   line goes last. An approved constitution must contain no template guidance
+   and no unresolved placeholder.
 -->
 
 ## Preamble
@@ -75,131 +77,118 @@ TODO: state the project, what this constitution governs, and what lives elsewher
 
 ## Review Status
 
-<!-- Recommended for an existing project; delete this section if it does not
-     help. Keep dates in YYYY-MM-DD form. Example:
-     - Maintainer review: established 2026-01-01
+<!-- Keep dates in YYYY-MM-DD form. Example after approval:
+     - Owner approval: 2026-01-01
      - Stage: prototype | active | maintenance
      - Scope: what this constitution governs -->
 
-TODO: adoption date, current stage, and scope (or delete this section).
+TODO: OWNER APPROVAL PENDING. Keep this line, starting `TODO:`, in every draft; do not reword it as "pending" or "not yet given". Only after the owner approves, replace it with "Owner approval: YYYY-MM-DD."
+TODO: the current stage and the scope.
 
-## Article I — Intent and Contracts First
+## Article I — Test First
 
-<!-- Concern: work starts from stated intent, not from code.
-     Making it checkable: require a user-visible outcome, acceptance criteria,
-     and a verification route before implementation; resolve or record
-     ambiguity instead of silently assuming. -->
+A behavior change MUST start with a test that fails for the expected reason. A
+bug fix MUST start with a reproduction.
 
-TODO: the binding rule, its rationale, and the evidence that shows compliance.
+Gate: what fails before the change?
 
-## Article II — Specifications as the Source of Truth
+## Article II — Library First
 
-<!-- Concern: the specification, not the code, defines intended behavior.
-     Making it checkable: when intent changes, the specification or contract
-     changes first and the implementation follows. -->
+<!-- A project with no library to build, such as a static site, rejects this
+     article and the next one with that reason. -->
 
-TODO: the binding rule, who owns the specification, and how it stays current.
+Every feature MUST begin as a standalone library, usable and tested on its own.
+Applications, servers, and agents only call it.
 
-## Article III — Test-First and Reality-Based Validation
+Gate: which library holds the feature, and can it be exercised alone?
 
-<!-- Concern: changes are proven before they are accepted.
-     Making it checkable: state the required automated checks, the acceptance
-     bar, and how a green result is demonstrated against real behavior rather
-     than mocks alone. -->
+## Article III — Command-Line Interface
 
-TODO: the required checks, the acceptance bar, and how results are evidenced.
+Every library MUST offer a command line that accepts text (arguments, input
+stream, or files), prints text, and supports JSON for structured data.
 
-## Article IV — Simplicity Before Abstraction
+Gate: which command exercises the feature, and what does it print?
 
-<!-- Concern: complexity is added only when a real case requires it.
-     Making it checkable: require justification for new layers, dependencies,
-     services, or frameworks, and name where that justification is recorded. -->
+## Article IV — Simplicity
 
-TODO: the simplicity rule, the dependency or abstraction threshold, and where
-exceptions are justified.
+Work MUST build only what the accepted specification needs. A new service, data
+store, or dependency MUST have a recorded reason.
 
-## Article V — Explicit Interfaces and Observable Behavior
+Gate: what here serves no current requirement?
 
-<!-- Concern: behavior is visible at a boundary rather than hidden in internals.
-     Making it checkable: require public contracts (APIs, schemas, commands,
-     events) to be documented, versioned, and testable; prefer real interfaces
-     over wrappers that hide behavior. Adapt to the product; delete this article
-     when the project has no external surface. -->
+## Article V — No Needless Abstraction
 
-TODO: the interfaces that must stay explicit, how they are described, and how
-they are verified.
+Language, framework, and platform features SHOULD be used directly. A new layer
+MUST be justified by present uses or a stated boundary, not by possible future
+ones.
 
-## Article VI — Early Vertical Delivery
+Gate: which present need does each new layer serve?
 
-<!-- Concern: a plan or a green check is not a demonstrated result.
-     Making it checkable: require the earliest safe useful observable outcome to
-     be delivered and inspected before dependent breadth, name what that first
-     result exercises and what it defers, and require prerequisite complexity
-     (including bespoke infrastructure) to be justified by that result.
-     Proportional complexity is a rule, not a slogan: adding a service,
-     supervisor, or storage layer needs evidence that the first result requires
-     it, and reality-based feedback — an inspected real result, not only mocks or
-     a task count — gates dependent breadth. -->
+## Article VI — Verify Against Real Things
 
-TODO: the binding rule for delivering and inspecting the earliest useful
-observable result before broader coverage, and how a reviewer checks it.
+Each external boundary a change touches MUST be checked against the real
+dependency or a faithful local instance; fakes alone do not prove it. Costly or
+unsafe dependencies get a bounded, recorded check.
 
-## Article VII — Canonical Ownership and Boundaries
+Gate: which real boundary is exercised?
 
-<!-- Concern: each fact, asset, or decision has one owner and a known boundary.
-     Making it checkable: name the source of truth for each important kind of
-     data or behavior, and prohibit unauthorized duplication, mutation, or
-     cross-boundary access. Include safety boundaries such as secrets, private
-     data, and systems that must not be touched. -->
+## Article VII — [Project-Defined Principle]
 
-TODO: canonical owners, hard boundaries, and what must never change or be exposed.
+<!-- Up to three project articles (VII to IX). Use one only for a principle
+     that genuinely constrains this product's engineering, such as a boundary
+     on privacy, secrets, or publication, compatibility, accessibility,
+     performance, or licensing. Delete the slots you do not need. -->
 
-## Article VIII — Human Authority and Review Gates
+TODO: a project rule in MUST, MUST NOT, or SHOULD form, or delete this article.
 
-<!-- Concern: naming a desired end state is not authorization to ship it.
-     Making it checkable: identify which actions require explicit human
-     approval (scope, merge, release, publication, destructive or irreversible
-     operations) and state that an agent may propose but not silently close a
-     human gate. A material decision requires informed human decisions: explain
-     the operational cost and the rejected alternative in plain language, and
-     treat an earlier blanket approval as neither comprehension of later
-     material expansion nor authority for unagreed scope. -->
+TODO: Gate: the question a reviewer asks of a change.
 
-TODO: who approves what, and which actions must never be taken silently.
+## Article VIII — [Project-Defined Principle]
 
-## Article IX — Decision Traceability
+TODO: a project rule in MUST, MUST NOT, or SHOULD form, or delete this article.
 
-<!-- Concern: material decisions must be reconstructable later.
-     Making it checkable: require material product, architecture, and design
-     decisions to record their rationale, evidence, alternatives, and the
-     trigger that would cause reconsideration. -->
+TODO: Gate: the question a reviewer asks of a change.
 
-TODO: what counts as a material decision, what is recorded, and where.
+## Article IX — [Project-Defined Principle]
 
-## Article X — [Project-Defined Principle]
+TODO: a project rule in MUST, MUST NOT, or SHOULD form, or delete this article.
 
-<!-- Add, remove, or rename articles so the set fits this project. Domain rules
-     (security, compliance, privacy, accessibility, performance, licensing,
-     data residency, and so on) belong here as their own articles when they
-     genuinely constrain work. -->
+TODO: Gate: the question a reviewer asks of a change.
 
-TODO: a project-specific principle, or delete this article if it is not needed.
+## Adoption Record
+
+<!-- List only the defaults that were adapted or rejected, by title (article
+     numbers move), each with its reason. A default not listed here is kept word
+     for word. -->
+
+TODO: list each adapted or rejected default by title, with its reason, or write "None."
 
 ## Enforcement
 
-<!-- State how the articles are applied. Example: every scope, specification,
-     and plan identifies the articles it must satisfy and records any exception
-     with its rationale, owner, and validation evidence; reviews reject
-     violations of an article without an approved, documented exception. -->
+Each article ends with a gate question. A plan answers it, and a reviewer asks
+it of the change. Only the owner approves an exception to an article.
 
-TODO: how compliance is checked and how exceptions are handled.
+<!-- Keep the sentences above in the saved file. Then state what else applies.
+     Example: every scope, specification, and plan identifies the articles it
+     must satisfy and records any exception with its rationale, owner, and
+     validation evidence; reviews reject a violation of an article that rests on
+     an exception the owner has not approved, or on none. -->
+
+TODO: how else compliance is checked and where exceptions are recorded.
 
 ## Amendments
 
-<!-- State how this constitution may change. Example: amendments require named
-     maintainer approval, a written rationale, a compatibility assessment, and
-     updates to affected contracts, tests, and context; articles are stable by
-     default and implementation tactics may evolve without weakening them. -->
+Every article and every amendment must pass this admission test:
+
+1. Would it still hold after a redesign?
+2. Does it constrain what is built, or how?
+3. Can a reviewer decide from the change itself whether it was violated?
+4. Is it about the product's engineering, not how the work is run?
+
+What fails goes to technical context, the work item, or product documents.
+
+<!-- State who may amend this constitution and how a change is recorded. Keep
+     the admission test above in the saved file. -->
 
 TODO: who may amend this constitution, what the change requires, and how it is
 recorded.

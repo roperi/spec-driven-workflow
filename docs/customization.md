@@ -25,11 +25,14 @@ project delivers (review mode, CI handling, who merges, issue closure); without
 it the cautious default applies and merge stays with the owner. Keep both concise, reuse
 existing project documents instead of duplicating them, and replace all template
 guidance and placeholders with real content. SDW reads them across work items;
-their guidance templates live in `.sdw/templates/`. Until you do, the seeded
-`.sdw/project-context/README.md` says `Status: not configured`; once a
-constitution exists, every normal plan needs a meaningful `## Constitution
-Check`, which `check` verifies structurally. Delete or keep the README as you
-prefer; it is yours.
+their guidance templates live in `.sdw/templates/`. Until both files exist and
+are approved, normal planning stops for you to adopt them, and `check <work>
+plan` fails. To go without project context, tell the agent to decline; it records
+`Status: declined - YYYY-MM-DD - <reason>` in `.sdw/project-context/README.md`,
+only on your word, which lifts the block. Once a finished constitution exists,
+every normal plan needs a meaningful `## Constitution Check`, which `check`
+verifies structurally. The seeded README says `Status: not configured`; keep it,
+since it holds the decline line if you add one.
 
 ## Adopting updated guidance
 
