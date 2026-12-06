@@ -15,7 +15,9 @@ project-owned documents — reuse them by reference, do not copy them into the
 work item). Apply the project-context rule in `.sdw/agents/shared/workflow.md`:
 discover existing context first, and when either file is missing or unfinished
 and no decline is recorded, establish both files before the scope and stop once
-for the owner's approval before writing it. Missing project direction is not
+for the owner's approval before writing it. Apply "Planning with the owner present" in
+§Planning and assess: clarify with an owner who is there, and preview before
+writing the package. Missing project direction is not
 proof of missing intent; read what exists and clarify material gaps in plain
 language without demanding a business brief, and do not manufacture a product
 strategy. Read only the code or documentation needed to plan.

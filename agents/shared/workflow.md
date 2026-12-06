@@ -108,6 +108,15 @@ missing from the agreement, such as a scope that cannot be settled by reading. A
 user may still ask for an earlier boundary (scope only, plan before tasks,
 planning only); record it in `next.md` as a user-requested stop.
 
+**Planning with the owner present.** When the owner is in the session and the
+request is not precise and already authorized, clarify the material gaps with
+them first, then show a plain-language preview of the intended scope, approach,
+and tasks and take their reaction before writing the full package. Writing the
+whole package and then presenting it applies when the request is precise and
+already authorized, or when no one can be asked. The preview is not an additional
+stage, stop, or approval: plan approval stays the one gate, and work that starts
+from a precise issue adds nothing.
+
 **Adoption stop.** Adopting project context is once per project and sits before
 scope: when either context file is missing or unfinished and no decline is
 recorded, `sdw.plan` establishes both under the project-context rule and stops
@@ -653,6 +662,12 @@ resume discovery to enumerate archive trees. SDW ships no archive command and no
 work-README template.
 
 ## Project context
+
+When the work starts from a raw idea with no repository or issue yet, follow the
+stages in `docs/quickstart.md` §Starting from an idea: idea, protect secrets
+(ignored in Git before any experiment), experiments, repository setup, this
+project context, optional assess, first issue. Work that starts from an issue
+adds nothing.
 
 SDW keeps project context reusable across work items rather than inside one:
 product direction (or an equivalent README/initiative brief), a constitution of

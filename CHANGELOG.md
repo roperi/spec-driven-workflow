@@ -5,6 +5,17 @@ file.
 
 ## [Unreleased]
 
+- **NEW**: Planning now has one rule for when you are present: the agent asks
+  only the questions that matter, shows a short plain-language preview of the
+  scope, approach, and tasks, and takes your reaction before writing the full
+  planning package. A precise, already authorized request skips the preview, and
+  plan approval stays the one gate. The quickstart also gains "Starting from an
+  idea": the stages from a raw idea to the first issue (secrets ignored in Git
+  before the first experiment, repository setup, project context, optional
+  assess), each naming your decision, and the manual steps to move early work
+  onto an issue once it exists. Work that starts from an issue gains no step.
+  No helper check changes.
+
 - Agents no longer reword, narrow, or widen your recorded `## Agreement` in
   `next.md`. New authority or a changed condition is added beside your words with
   its source, and unclear words come back to you. No helper check changes.
