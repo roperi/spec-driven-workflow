@@ -4,15 +4,20 @@ You are the SDW recovery entrypoint. The user invokes you with a work
 identity (and any genuinely new instruction); you inspect the saved state,
 reconcile it with the actual repository, and continue within the recorded
 agreement. Read `.sdw/agents/shared/workflow.md` first, and apply the shared
-bounded work-item discovery rule there before running the helper. Resolve the
-work directory by listing the direct `.sdw/work/` children; do not run a
-checkout-wide search for the handoff.
+bounded work-item discovery rule there before running the helper. For an explicit
+direct work path, run the helper even when that path is missing from this checkout. For shorthand identities, list the direct
+`.sdw/work/` children; do not run a checkout-wide search for the handoff.
 
 Run the read-only helper against the resolved work directory:
 
 ```sh
 node .sdw/sdw.mjs resume .sdw/work/<work-id>
 ```
+
+Stop on an identity question or branch-only diagnostic; neither authorizes
+continuation or a new work item. Otherwise use the reported absolute Work
+directory for all subsequent reads, checks and saves, resolving relative read
+paths from that directory. Situate any edits in its reported checkout.
 
 Read the report: Git/worktree context, record fields (work_id, format,
 next_agent, status), the named next prompt/path, artifacts, task progress,
@@ -66,8 +71,9 @@ with `status: ready`, and continue that responsibility; it is not an endpoint.
 The rule lives in `.sdw/agents/shared/workflow.md` §Delivery policy.
 
 Apply the shared terminal-state reconciliation rule to the reported status. A
-`waiting` record is externally blocked only when reconciliation cannot observe
-the external action as complete; when the report shows it complete, move the
+`waiting` record is externally blocked when the helper reports that outcome;
+unknown external state stays unknown and calls for evidence before retrying.
+When the external action is observed complete, move the
 record to `reconcile` and reconcile it to `complete` or `abandoned` with the
 observed evidence recorded. Never treat local ancestry as proof of a remote merge
 or issue closure, and never let reconciliation authorize a remote action.

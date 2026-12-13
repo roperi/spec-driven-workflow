@@ -5,6 +5,13 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: Resume resolves an exact work item across local worktrees and
+  branches, compares copies before continuing, and stops on disagreements or
+  branch-only records. Local reconciliation leaves squash/rebase/deletion
+  ambiguity unknown. Valid saves capture generated Git checkpoints, and resume
+  reports branch, non-descendant HEAD and Git status drift without granting
+  authority or contacting a remote.
+
 - **NEW**: `install.sh` and `update.sh` accept `--mode tracked|records-only|local-only`
   for repositories that must not carry SDW files. `records-only` excludes the
   helper, prompts, and generated tool files but keeps your work records

@@ -27,6 +27,20 @@ literal TODO quoted in real prose is accepted). Writes use a sibling temporary
 file and atomic replacement per file; multi-file saves are not transactional,
 so save substantive artifacts before `next.md`.
 
+Every valid explicit save, including unchanged content, also refreshes generated
+`.git-checkpoint.json` inside the item with the branch (or detached HEAD), full
+HEAD and SHA-256 of NUL-delimited Git porcelain status after the artifact write.
+The sidecar excludes itself from status and has no timestamp; identical context
+preserves its bytes. It is metadata, outside authored artifacts and authorized
+reads. Resume reports branch, non-descendant HEAD and status-digest differences
+as inconsistencies; a descendant commit alone is expected, while its separate
+status change is still reported. Missing, invalid or unusable evidence is
+unknown, and unavailable Git never prevents saving. Invalid sidecar destinations
+are rejected before changing the artifact. Artifact and sidecar replacements are
+separate: a later checkpoint failure reports the saved artifact explicitly, so
+inspect both before retrying. This observes Git status,
+so edits that leave the same status entries are outside its detection.
+
 The canonical stages and their helper checks:
 
 | Stage (`sdw.*`) | Main files | Stop/check |
@@ -212,7 +226,13 @@ the [shared workflow instructions](../agents/shared/workflow.md).
 reconciliation outcome (externally blocked, awaiting reconciliation, complete,
 abandoned, or external state unknown), the observed local Git condition, the
 evidence source, and the next responsibility; `resume` reports the same. It
-never fetches, mutates records, branches, remotes, or issues. Local Git ancestry
+never fetches, mutates records, branches, remotes, or issues. An ancestor of the
+local remote-default base is integrated. After negative ancestry, only an exact
+tip visible at a local remote-tracking ref is not-integrated; otherwise squash
+merge, rebase merge, or deletion are locally indistinguishable and the state is
+unknown. A waiting record is externally blocked only for not-integrated; unknown
+stays external state unknown. No remote, no usable base, or an integration-branch
+self-comparison also yields unknown. Local Git ancestry
 is local evidence only and does not prove a remote PR merge or GitHub issue
 closure; unknown, inaccessible, or absent remote state stays explicitly unknown
 and fails closed, and reconciliation never grants merge, closure, or publication
@@ -457,8 +477,21 @@ decision to continue.
 
 ## Resuming a work item
 
-To continue elsewhere, resolve the work item before reading records. Given a
-short identity — an explicit work directory, a work ID, or an issue reference —
+To continue elsewhere, resolve the work item before reading records. An explicit
+direct `.sdw/work/<work-id>` path goes to `resume` immediately, even when absent
+in the current checkout. The helper probes only that item across registered
+local worktrees and local branches, comparing canonical record presence and
+bytes (excluding generated metadata and evidence). Identical copies proceed
+with locations named; divergent or uncomparable copies stop with an identity
+question listing branch, worktree or not checked out, full HEAD, dirty count,
+status, next_agent and last commit touching next.md. Branch-only copies stop
+without materialization. If no copy exists the missing-directory error remains.
+Other explicit paths retain their previous interpretation. Use the reported
+absolute Work directory for all subsequent reads/checks/saves, interpret its
+relative read set there, and situate edits in that checkout.
+
+Shorthand discovery stays checkout-scoped. Given a
+short identity — a work ID or an issue reference —
 consider only the direct work-item directories under `.sdw/work/` in the
 checkout you are operating in (direct children such as `.sdw/work/<work-id>/`);
 a direct-child listing or glob is an example, not a required platform API. An
