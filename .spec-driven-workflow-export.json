@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "7c8361c4a2f652916b131cc57e9272f8a505536f366a10bb369ccb371ce23e91",
+  "export_tree_sha256": "3c820aabf4541a248b13927c4c1bccad2af252a65adb3b17b03d8582cc7e0533",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "4901947bf8373c8f4cd22dd0fd8929372807d0bf0aef2777a0e7d298aa04aa52"
+      "sha256": "80fbe3de41d8f096e9e3c93b3342975f4f3495b84bdc5c28fcd02176255cbe62"
     },
     {
       "mode": "0644",
@@ -49,7 +49,7 @@
     {
       "mode": "0664",
       "path": "agents/sdw.resume.md",
-      "sha256": "80b82063e2431971468c5d5b17fd2c01aacbed47eb0da5fb7909a769a3f7b084"
+      "sha256": "cafb065b28491cd4538ad1740d74ff19afa549c97ac40fda72f9535ea7c2ac54"
     },
     {
       "mode": "0664",
@@ -69,7 +69,7 @@
     {
       "mode": "0664",
       "path": "agents/shared/workflow.md",
-      "sha256": "d3cfc3f304d5e1171c8a090a0772b94bc301e3b3590390c61ed35223a2b820a3"
+      "sha256": "382d1c8c4677b48ea16f716d9a081768d3d4dae8778141a6d01f469845f333b8"
     },
     {
       "mode": "0644",
@@ -99,7 +99,7 @@
     {
       "mode": "0664",
       "path": "docs/reference.md",
-      "sha256": "54b66a55da560c6fe0be83e6e692ddfa9ab02649bef0e1b4823c7bdc679bd062"
+      "sha256": "9842e5837e39aee80364340e100a9a8c664876d6b9ea8f8a1405a5cb9016a01a"
     },
     {
       "mode": "0644",
@@ -129,7 +129,7 @@
     {
       "mode": "0664",
       "path": "runtime/sdw.mjs",
-      "sha256": "cabe4748f9776277128f01bfc3288bb57a848a4c760af4fc27e22459ee14e486"
+      "sha256": "366865235049dce4af507aa67e14317e3a9e6f52e2041bf03a442625d427e8ed"
     },
     {
       "mode": "0755",

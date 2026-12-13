@@ -240,9 +240,7 @@ const contextDeclined = (root) => {
 
 // null outside a Git checkout, where behavior is unchanged.
 const projectContextStatus = (workDir) => {
-  const root = (() => {
-    try { return execFileSync('git', ['-C', workDir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return null }
-  })()
+  const root = gitProbe(workDir, ['rev-parse', '--show-toplevel'])
   if (!root) return null
   const files = PROJECT_CONTEXT_NAMES.map((name) => ({ name, ...contextFileState(root, name) }))
   const problems = files.filter((file) => file.state !== 'ok')
@@ -1415,6 +1413,7 @@ const atomicWrite = (target, content) => {
     fs.writeFileSync(temporary, content.endsWith('\n') ? content : `${content}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
     const handle = fs.openSync(temporary, 'r')
     try { fs.fsyncSync(handle) } finally { fs.closeSync(handle) }
+    if (process.env.SDW_TEST_INTERRUPT_CHECKPOINT_BEFORE_RENAME === '1' && path.basename(target) === GIT_CHECKPOINT) fail('SAVE_INTERRUPTED', 'simulated checkpoint interruption before atomic replacement')
     if (process.env.SDW_TEST_INTERRUPT_BEFORE_RENAME === '1') fail('SAVE_INTERRUPTED', 'simulated interruption before atomic replacement')
     fs.renameSync(temporary, target)
   } catch (error) {
@@ -1537,10 +1536,13 @@ const save = (workDirValue, artifactValue) => {
     if (error instanceof SdwError) throw error
     if (error.code !== 'ENOENT') fail('ARTIFACT_INVALID', `${artifact}: cannot inspect destination: ${error.message}`)
   }
+  assertCheckpointDestination(workDir)
   const normalizedContent = content.endsWith('\n') ? content : `${content}\n`
-  if (previous === normalizedContent) return `Unchanged ${artifact} in ${workDir}`
-  atomicWrite(target, content)
-  return `Saved ${artifact} in ${workDir}`
+  if (previous !== normalizedContent) atomicWrite(target, content)
+  try { saveGitCheckpoint(workDir) } catch (error) {
+    fail('SAVE_PARTIAL', `${artifact} is ${previous === normalizedContent ? 'unchanged and saved' : 'saved'}, but Git checkpoint failed: ${error.message}; inspect the artifact and checkpoint before retrying`)
+  }
+  return `${previous === normalizedContent ? 'Unchanged' : 'Saved'} ${artifact} in ${workDir}`
 }
 
 const LAYOUT_WARNING_LIMIT = 10
@@ -1847,13 +1849,16 @@ const gitContext = (workDir) => {
   }
 }
 
-const execGit = (args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const execGit = (args) => {
+  const output = execFileSync('git', ['--no-optional-locks', ...args], { encoding: 'utf8', env: { ...process.env, GIT_NO_LAZY_FETCH: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  return args.includes('--show-toplevel') ? output.replace(/\n$/u, '') : output.trim()
+}
 
 // Read-only Git probes for terminal-state reconciliation. These never fetch,
 // mutate, or contact a remote; they inspect only local refs and ancestry.
 const gitProbe = (workDir, args) => {
   try {
-    return execFileSync('git', ['-C', workDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    return execGit(['-C', workDir, ...args])
   } catch {
     return null
   }
@@ -1862,10 +1867,11 @@ const gitProbe = (workDir, args) => {
 // Untrimmed variant for NUL-delimited metadata listings, where a trailing
 // newline is data. The index listing can exceed Node's default 1 MiB subprocess
 // buffer at the repository scale this warning is meant to observe.
-const gitProbeRaw = (workDir, args) => {
+const gitProbeRaw = (workDir, args, encoding = 'utf8') => {
   try {
-    return execFileSync('git', ['-C', workDir, ...args], {
-      encoding: 'utf8',
+    return execFileSync('git', ['--no-optional-locks', '-C', workDir, ...args], {
+      encoding,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
       maxBuffer: EVIDENCE_METADATA_BUFFER_LIMIT,
       stdio: ['ignore', 'pipe', 'ignore'],
     })
@@ -1876,9 +1882,10 @@ const gitProbeRaw = (workDir, args) => {
 
 const gitProbeInput = (workDir, args, input) => {
   try {
-    return execFileSync('git', ['-C', workDir, ...args], {
+    return execFileSync('git', ['--no-optional-locks', '-C', workDir, ...args], {
       encoding: 'utf8',
       input,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
       maxBuffer: EVIDENCE_METADATA_BUFFER_LIMIT,
       stdio: ['pipe', 'pipe', 'ignore'],
     }).trim()
@@ -1889,7 +1896,7 @@ const gitProbeInput = (workDir, args, input) => {
 
 const gitExit = (workDir, args) => {
   try {
-    execFileSync('git', ['-C', workDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    execFileSync('git', ['--no-optional-locks', '-C', workDir, ...args], { encoding: 'utf8', env: { ...process.env, GIT_NO_LAZY_FETCH: '1' }, stdio: ['ignore', 'pipe', 'pipe'] })
     return 0
   } catch (error) {
     return typeof error.status === 'number' ? error.status : null
@@ -1898,7 +1905,8 @@ const gitExit = (workDir, args) => {
 
 const defaultBranchRef = (workDir) => {
   const symbolic = gitProbe(workDir, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
-  if (symbolic && symbolic.startsWith('origin/')) return symbolic
+  if (symbolic && symbolic.startsWith('origin/')
+    && gitExit(workDir, ['rev-parse', '--verify', '--quiet', `refs/remotes/${symbolic}`]) === 0) return symbolic
   for (const candidate of ['origin/main', 'origin/master']) {
     if (gitExit(workDir, ['rev-parse', '--verify', '--quiet', `refs/remotes/${candidate}`]) === 0) return candidate
   }
@@ -1984,9 +1992,15 @@ const reconcileState = (workDir, record) => {
     state.source = `local Git ancestry vs ${baseRef}`
     state.detail = `HEAD is contained in ${baseRef}; the external action may have completed, so reconcile the record`
   } else if (ancestry === 1) {
-    state.observed = 'not-integrated'
-    state.source = `local Git ancestry vs ${baseRef}`
-    state.detail = `HEAD is not contained in ${baseRef}; no local completion evidence`
+    const tip = gitProbe(workDir, ['rev-parse', 'HEAD'])
+    const tips = gitProbe(workDir, ['for-each-ref', '--format=%(objectname)', 'refs/remotes/'])
+    if (tip && tips?.split('\n').includes(tip)) {
+      state.observed = 'not-integrated'
+      state.source = `local Git ancestry vs ${baseRef} and remote-tracking tips`
+      state.detail = `HEAD is not contained in ${baseRef}; its exact tip is still visible at a local remote-tracking ref`
+    } else {
+      state.detail = `HEAD is not contained in ${baseRef} and its exact tip is not visible at a local remote-tracking ref; squash merge, rebase merge, or deletion are locally indistinguishable; external state is unknown`
+    }
   } else {
     state.detail = `could not determine ancestry against ${baseRef}; external state is unknown`
   }
@@ -2412,15 +2426,190 @@ const reconcile = (value) => {
   ].join('\n')
 }
 
+// In -z format a rename/copy has a second path field, not a second change.
+const porcelainEntries = (status) => {
+  const fields = status.split('\0')
+  const entries = []
+  for (let i = 0; i < fields.length; i++) {
+    if (!fields[i]) continue
+    const renamed = /[RC]/u.test(fields[i].slice(0, 2))
+    entries.push(fields[i] + (renamed ? `\0${fields[++i]}` : ''))
+  }
+  return entries
+}
+
+const GIT_CHECKPOINT = '.git-checkpoint.json'
+
+const liveGitCheckpoint = (workDir) => {
+  const root = gitProbe(workDir, ['rev-parse', '--show-toplevel'])
+  const head = gitProbe(workDir, ['rev-parse', '--verify', 'HEAD'])
+  const branch = gitProbe(workDir, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (!root || !head) return null
+  // Explicit -uall avoids an untracked parent directory absorbing the sidecar.
+  // Exclude its path from both index and working-tree status, including renames.
+  const relative = path.relative(root, path.join(workDir, GIT_CHECKPOINT))
+  const status = gitProbeRaw(root, ['status', '--porcelain=v1', '-z', '-uall', '--', '.', `:(top,literal,exclude)${relative}`], null)
+  if (status === null) return null
+  return { version: 1, branch: branch || '(detached HEAD)', head,
+    statusDigest: crypto.createHash('sha256').update(status).digest('hex') }
+}
+
+const assertCheckpointDestination = (workDir) => {
+  try {
+    const stat = fs.lstatSync(path.join(workDir, GIT_CHECKPOINT))
+    if (!stat.isFile() || stat.isSymbolicLink()) fail('SAVE_FAILED', `${GIT_CHECKPOINT}: destination must be a regular file; artifact was not changed`)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+}
+
+const saveGitCheckpoint = (workDir) => {
+  const target = path.join(workDir, GIT_CHECKPOINT)
+  const content = `${JSON.stringify(liveGitCheckpoint(workDir) ?? { version: 1, git: 'unavailable' }, null, 2)}\n`
+  try {
+    const stat = fs.lstatSync(target)
+    if (!stat.isFile() || stat.isSymbolicLink()) fail('SAVE_FAILED', `${GIT_CHECKPOINT}: destination must be a regular file`)
+    if (fs.readFileSync(target, 'utf8') === content) return
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  atomicWrite(target, content)
+}
+
+const gitCheckpointAssessment = (workDir) => {
+  const unknown = (reason) => ({ note: `Git checkpoint: unknown (${reason})`, inconsistencies: [] })
+  let saved
+  try {
+    const target = path.join(workDir, GIT_CHECKPOINT)
+    if (!fs.lstatSync(target).isFile() || fs.lstatSync(target).isSymbolicLink()) return unknown('unsafe sidecar')
+    saved = JSON.parse(fs.readFileSync(target, 'utf8'))
+  } catch (error) { return unknown(error.code === 'ENOENT' ? 'missing; older work items remain readable' : 'invalid or unreadable sidecar') }
+  if (saved?.version === 1 && saved.git === 'unavailable') return unknown('Git unavailable at save')
+  if (saved?.version !== 1 || typeof saved.branch !== 'string' || !saved.branch
+    || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u.test(saved.head ?? '')
+    || !/^[a-f0-9]{64}$/u.test(saved.statusDigest ?? '')) return unknown('invalid sidecar fields')
+  const live = liveGitCheckpoint(workDir)
+  if (!live) return unknown('Git unavailable for WORK_DIR')
+  const differences = []
+  if (saved.branch !== live.branch) differences.push(`Git checkpoint: branch differs (saved ${saved.branch}; live ${live.branch})`)
+  const ancestry = gitExit(workDir, ['merge-base', '--is-ancestor', saved.head, live.head])
+  if (ancestry === 1) differences.push(`Git checkpoint: HEAD differs (saved ${saved.head}; live ${live.head}; not a descendant)`)
+  if (saved.statusDigest !== live.statusDigest) differences.push(`Git checkpoint: status digest differs (saved ${saved.statusDigest}; live ${live.statusDigest})`)
+  return { note: ancestry !== 0 && ancestry !== 1 ? 'Git checkpoint: unknown (saved HEAD ancestry unavailable)'
+    : differences.length ? `Git checkpoint: context differs; saved branch ${saved.branch}; HEAD ${saved.head}`
+      : `Git checkpoint: matches (saved branch ${saved.branch}; HEAD ${saved.head}; live HEAD is equal or a descendant)`,
+  inconsistencies: differences }
+}
+
+// Resolve only an explicitly named direct item; shorthand discovery remains
+// checkout-scoped. Compare the authored inventory, never evidence or metadata.
+const exactItemResolution = (value) => {
+  const requested = path.resolve(value)
+  const root = gitProbe(process.cwd(), ['rev-parse', '--show-toplevel'])
+  let checkoutRoot = root
+  // An absolute path may name another registered checkout directly.
+  let parentRoot = null
+  try {
+    rejectSymlinkComponents(path.dirname(requested))
+    parentRoot = gitProbe(path.dirname(requested), ['rev-parse', '--show-toplevel'])
+  } catch { /* Keep the current checkout root; never probe through redirections. */ }
+  if (parentRoot) checkoutRoot = parentRoot
+  if (!checkoutRoot) return null
+  const relative = path.relative(checkoutRoot, requested)
+  if (!/^\.sdw\/work\/[^/]+$/u.test(relative)) return null
+  const listing = gitProbeRaw(checkoutRoot, ['worktree', 'list', '--porcelain', '-z'])
+  if (listing === null) return { report: 'Identity question: registered worktrees could not be inspected; resolve the identity before continuing.' }
+  const candidates = []
+  const represented = new Set()
+  const snapshot = (read) => {
+    const records = []
+    let safe = true
+    for (const name of Object.keys(ARTIFACTS)) {
+      const entry = read(name)
+      if (entry?.unsafe) safe = false
+      records.push([name, entry?.bytes?.toString('base64') ?? null])
+    }
+    return { safe, signature: JSON.stringify(records) }
+  }
+  for (const block of listing.split('\0\0').filter(Boolean)) {
+    const fields = block.split('\0')
+    const location = fields.find((field) => field.startsWith('worktree '))?.slice(9)
+    const head = fields.find((field) => field.startsWith('HEAD '))?.slice(5)
+    const ref = fields.find((field) => field.startsWith('branch '))?.slice(7)
+    // Only usable registered checkouts represent their branch tip.
+    if (!location || gitProbe(location, ['rev-parse', '--show-toplevel']) !== location) continue
+    if (ref) represented.add(ref)
+    const item = path.join(location, relative)
+    try { fs.lstatSync(item) } catch (error) { if (error.code === 'ENOENT') continue }
+    let safePath = true
+    try { resolveWorkDir(item) } catch { safePath = false }
+    const read = (name) => {
+      if (!safePath) return { unsafe: true }
+      try {
+        const file = path.join(item, name)
+        const stat = fs.lstatSync(file)
+        if (!stat.isFile() || stat.isSymbolicLink()) return { unsafe: true }
+        return { bytes: fs.readFileSync(file) }
+      } catch (error) { return error.code === 'ENOENT' ? null : { unsafe: true } }
+    }
+    const next = read('next.md')
+    const parsed = next?.bytes ? parseNextRecord(next.bytes.toString('utf8'), item).record : null
+    const status = gitProbeRaw(location, ['status', '--porcelain=v1', '-z', '-uall'])
+    candidates.push({ item, location, branch: ref?.replace(/^refs\/heads\//u, '') ?? '(detached HEAD)', head,
+      dirty: status === null ? 'unavailable' : porcelainEntries(status).length,
+      ...snapshot(read), record: parsed,
+      last: gitProbe(location, ['log', '-1', '--format=%H', 'HEAD', '--', `:(literal)${relative}/next.md`]) || 'unavailable' })
+  }
+  const branches = gitProbe(checkoutRoot, ['for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/'])
+  if (branches === null) return { report: 'Identity question: local branches could not be inspected; resolve the identity before continuing.' }
+  for (const line of branches.split('\n').filter(Boolean)) {
+    const [ref, head] = line.split(' ')
+    if (represented.has(ref)) continue
+    const tree = gitProbeRaw(checkoutRoot, ['ls-tree', '-z', head, '--', `:(literal)${relative}`])
+    if (tree === '') continue
+    const treeMatch = tree === null ? null : /^040000 tree ([a-f0-9]+)\t/u.exec(tree)
+    const entries = treeMatch ? gitProbeRaw(checkoutRoot, ['ls-tree', '-z', treeMatch[1]]) : null
+    const blobs = new Map((entries || '').split('\0').filter(Boolean).map((entry) => {
+      const [metadata, name] = entry.split('\t')
+      const [mode, type, oid] = metadata.split(' ')
+      return [name, { mode, type, oid }]
+    }))
+    const read = (name) => {
+      if (!treeMatch || entries === null) return { unsafe: true }
+      const entry = blobs.get(name)
+      if (!entry) return null
+      if (!/^100(?:644|755)$/u.test(entry.mode) || entry.type !== 'blob') return { unsafe: true }
+      const bytes = gitProbeRaw(checkoutRoot, ['cat-file', 'blob', entry.oid], null)
+      return bytes === null ? { unsafe: true } : { bytes: Buffer.from(bytes) }
+    }
+    const next = read('next.md')
+    candidates.push({ item: null, location: null, branch: ref.slice(11), head, dirty: 'unavailable', ...snapshot(read),
+      record: next?.bytes ? parseNextRecord(next.bytes.toString('utf8'), requested).record : null,
+      last: gitProbe(checkoutRoot, ['log', '-1', '--format=%H', head, '--', `:(literal)${relative}/next.md`]) || 'unavailable' })
+  }
+  if (!candidates.length) return null
+  const descriptions = candidates.map((candidate) => `- branch ${candidate.branch}; worktree ${candidate.location ?? 'not checked out'}; HEAD ${candidate.head}; dirty count ${candidate.dirty}; status ${candidate.record?.status ?? 'unavailable'}; next_agent ${candidate.record?.nextAgent ?? 'unavailable'}; last next.md commit ${candidate.last}`)
+  const equal = candidates.every((candidate) => candidate.safe && candidate.signature === candidates[0].signature)
+  if (!equal) return { report: ['Identity question: copies differ or cannot be compared. Which work item copy should govern? Resolve the disagreement before continuing.', ...descriptions].join('\n') }
+  const selected = candidates.find((candidate) => candidate.item === requested)
+    ?? candidates.filter((candidate) => candidate.item).sort((a, b) => a.item.localeCompare(b.item))[0]
+  const note = [candidates.length > 1 ? 'Equivalent copies:' : 'Exact work-item candidate:', ...descriptions].join('\n')
+  if (!selected) return { report: `${note}\nWork item is not checked out; select a checkout explicitly before resuming. No files were materialized.` }
+  return { workDir: selected.item, note }
+}
+
 const resume = (value) => {
-  const workDir = resolveWorkDir(value)
+  const resolution = exactItemResolution(value)
+  if (resolution?.report) return resolution.report
+  const workDir = resolveWorkDir(resolution?.workDir ?? value)
   const available = Object.keys(ARTIFACTS).filter((artifact) => {
     try { return fs.lstatSync(artifactPath(workDir, artifact)).isFile() } catch { return false }
   })
   const reports = available.map((artifact) => inspectArtifact(workDir, artifact))
   const tasksReport = reports.find((report) => report.artifact === 'tasks.md')
   const progress = tasksReport ? taskProgress(tasksReport.content) : null
-  const inconsistencies = [...reports.flatMap((report) => report.errors), ...taskConsistency(reports), ...recordConsistency(reports)]
+  const checkpoint = gitCheckpointAssessment(workDir)
+  const inconsistencies = [...checkpoint.inconsistencies, ...reports.flatMap((report) => report.errors), ...taskConsistency(reports), ...recordConsistency(reports)]
   const nextReport = reports.find((report) => report.artifact === 'next.md')
   const compact = nextReport !== undefined && parseNextRecord(nextReport.content, workDir).record?.format === 'compact'
   const assurance = compact ? { errors: [], profile: null } : hardenedConsistency(workDir, 'resume', reports)
@@ -2467,12 +2656,14 @@ const resume = (value) => {
     : 'Tasks: no tasks.md record'
   const { lines: readsLines, diagnostics: readDiagnostics } = authorizedReads(workDir)
   return [
+    resolution?.note,
     gitContext(workDir),
     `Work directory: ${workDir}`,
     recordNote,
     promptNote,
     reconciliationNote,
     durabilityNote,
+    checkpoint.note,
     `Artifacts: ${available.join(', ') || '(none)'}`,
     taskLine,
     assuranceLine,

@@ -175,7 +175,16 @@ A fresh session resumes from files, not chat. Given a short identity — an
 explicit work directory, a work ID, or an issue reference — resolve the work
 item before reading records or acting:
 
-1. Consider only the direct work-item directories under `.sdw/work/` in the
+1. For an explicit direct `.sdw/work/<work-id>` path, run the read-only
+   helper on that exact path first, even if it is missing from this checkout.
+   It probes that item only across registered local worktrees and local branches,
+   comparing current canonical record bytes before selecting a checkout.
+   Equivalent copies proceed with their locations named; conflicting or
+   uncomparable copies ask an explicit identity question and stop. A branch-only
+   item is reported as not checked out and stops without materializing files.
+   Use the reported absolute Work directory for subsequent reads and commands,
+   and verify the selected checkout before editing.
+2. For a work ID or issue reference, consider only the direct work-item directories under `.sdw/work/` in the
    checkout you are operating in (direct children such as
    `.sdw/work/<work-id>/`; a direct-child listing or glob is an example, not a
    required platform API). An explicit work directory takes precedence, but it
@@ -183,18 +192,18 @@ item before reading records or acting:
    do not run a recursive `find` or `grep` for `next.md` across the checkout,
    and do not enumerate archive or evidence trees or any retired layout to find
    candidates.
-2. Match by evidence: the directory name, the direct `next.md` identity and
+3. Match by evidence: the directory name, the direct `next.md` identity and
    context when present, and then the actual Git/worktree. Records outside the
    direct work-item directories — nested evidence copies, archived handoffs, and
    any retired layout — are never candidate handoffs; reach them only from a
    current pointer or an unresolved obligation.
-3. Inspect only the candidate handoffs until the identity is resolved. Exactly
+4. Inspect only the candidate handoffs until the identity is resolved. Exactly
    one match is the work item. A matching directory with no `next.md` is a
    missing-handoff blocker. No candidate, or more than one plausible candidate,
    is an explicit identity question for the user — never a guessed selection and
    never a wider archive search.
 
-Once selected, run the read-only helper on that exact directory
+Once selected by shorthand discovery, run the read-only helper on that exact directory
 (`node .sdw/sdw.mjs resume .sdw/work/<work-id>`), then read the current handoff
 and reconcile its identity and Git/worktree context before acting. The recorded
 `next_agent`, Agreement, Next action, Waiting on and Work context govern the
