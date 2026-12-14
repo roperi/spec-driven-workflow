@@ -24,3 +24,9 @@ TODO: link each completed task to its command, result, or artifact evidence.
   - Steps: TODO
   - Completion check: TODO
   - Evidence: TODO
+
+## Implementation identity
+
+TODO: for an opted-in role-aware work item, record the actual implementer
+harness, provider, and model here at implementation time using the shared role
+identity grammar. Leave this section out when role-aware checks are not enabled.

@@ -5,6 +5,16 @@ file.
 
 ## [Unreleased]
 
+- **NEW**: Work records may opt into explicit implementer/reviewer harness,
+  provider, and model identities with pre-approved role fallbacks and provider
+  independence check. Resume reports owner-bound UTC availability windows;
+  expiry does not authorize the blocked stage. Older records retain their
+  existing behavior.
+
+- **FIX**: `reads` and `resume` exclude conventional likely credential
+  filenames from the authorized read inventory and report them separately,
+  regardless of surrounding prose or path spelling.
+
 - **FIX**: Resume resolves an exact work item across local worktrees and
   branches, compares copies before continuing, and stops on disagreements or
   branch-only records. Local reconciliation leaves squash/rebase/deletion

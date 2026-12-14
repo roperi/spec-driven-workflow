@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "3c820aabf4541a248b13927c4c1bccad2af252a65adb3b17b03d8582cc7e0533",
+  "export_tree_sha256": "04050450a066844bba4a6858bf3996ecb56c324f6dfc16686db3377e182b9ab8",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "80fbe3de41d8f096e9e3c93b3342975f4f3495b84bdc5c28fcd02176255cbe62"
+      "sha256": "3a67ee3a6a774022163fd79eb15fffc16ff2cbe2e4b22f8fe6148eadc659c30a"
     },
     {
       "mode": "0644",
@@ -39,22 +39,22 @@
     {
       "mode": "0664",
       "path": "agents/sdw.implement.md",
-      "sha256": "b9b69432bb649af2721659ec3605d0e57f87895d5fe9ea6d46bc18a94e6aa4e9"
+      "sha256": "b8df18297c0ffe0d983ef511e7fb9aa2ffebdbd2995c844112f7abf3d8523b70"
     },
     {
       "mode": "0664",
       "path": "agents/sdw.plan.md",
-      "sha256": "f7131adda54912f4dfa4e6a47af1581222bd8082755248511081023065e19fe8"
+      "sha256": "8dfb345d2cea365e0ebdb97ad389a4ffe4e8155307d6b990af7dd27d37720719"
     },
     {
       "mode": "0664",
       "path": "agents/sdw.resume.md",
-      "sha256": "cafb065b28491cd4538ad1740d74ff19afa549c97ac40fda72f9535ea7c2ac54"
+      "sha256": "67b1e968ce9b52921f7b5acf58b244d9501259d1b05f77d19bdd48290e6dca61"
     },
     {
       "mode": "0664",
       "path": "agents/sdw.review.md",
-      "sha256": "3bc9d15d7c839a1a9214c1a75fb9204964f705ad573119e42ba017a775fd127e"
+      "sha256": "2feaafcf1cbd3da0620ceeeceb4eabc7be50741fc5eb50cee3168eb05db54cad"
     },
     {
       "mode": "0664",
@@ -69,7 +69,7 @@
     {
       "mode": "0664",
       "path": "agents/shared/workflow.md",
-      "sha256": "382d1c8c4677b48ea16f716d9a081768d3d4dae8778141a6d01f469845f333b8"
+      "sha256": "f88678f9d51fdc761f6ecbc4a7349c9728254327b5fdae1b69f993d35cf51c77"
     },
     {
       "mode": "0644",
@@ -99,7 +99,7 @@
     {
       "mode": "0664",
       "path": "docs/reference.md",
-      "sha256": "9842e5837e39aee80364340e100a9a8c664876d6b9ea8f8a1405a5cb9016a01a"
+      "sha256": "04f912f60e1292d93460fe659f81beb724ec033a2884203587e97f2c6a773e2a"
     },
     {
       "mode": "0644",
@@ -129,7 +129,7 @@
     {
       "mode": "0664",
       "path": "runtime/sdw.mjs",
-      "sha256": "366865235049dce4af507aa67e14317e3a9e6f52e2041bf03a442625d427e8ed"
+      "sha256": "95a7ece6742b5c3c30e55481cda8dc724124069db379bef2cb6883efbb4b7dbf"
     },
     {
       "mode": "0755",
@@ -147,14 +147,14 @@
       "sha256": "98849d0723272dea07e8c85ac6026938b1eedb318ff3af90852c0b30e8ad7e40"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/next.md",
-      "sha256": "77c51dc10a5df492d4cd7a5dcd3fdc7a16541b30ead2bdfb44510d6e251723b7"
+      "sha256": "ef26b533bc9a91b8381c234403a87e5959d3e61c14c4e7dd092ce628a0c72ea2"
     },
     {
       "mode": "0664",
       "path": "templates/plan.md",
-      "sha256": "d5408f1a3436ac931979b54bf29700b49af162d45db6cbd4214d57e68a3d6068"
+      "sha256": "6db97baf9fb37da04e00299269ff7d79be8f7b4e529be4573e0d2bc2ea7072d3"
     },
     {
       "mode": "0644",
@@ -164,7 +164,7 @@
     {
       "mode": "0664",
       "path": "templates/review.md",
-      "sha256": "ffcc74d36c86954ae551aa55418d5506f23d6164a68a4499d86cb11f33695c2e"
+      "sha256": "230740d18c74f537322550f1e2a0baad300d8dad0ee61472240e8756f33a858e"
     },
     {
       "mode": "0644",
@@ -177,9 +177,9 @@
       "sha256": "ab912910a2b329927f807e767fbfd68b1f1844f7c6e090dc4ed06c7e1b2fcead"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/tasks.md",
-      "sha256": "81aca44242597211f540a403e754a36819e89ca20c21b124107c898e0e2bd5af"
+      "sha256": "5f53f0e19cbd6bdde048421cb172f40b111dce92d965185268e240396ab50053"
     },
     {
       "mode": "0664",
@@ -192,9 +192,9 @@
       "sha256": "b613f9684b30e7c0be46d38fe191b0da025e36723a40a1263d5b0a99a47dbdec"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "templates/work.md",
-      "sha256": "27bfaa19ec529cb2102779eb96f4703cdfc89f42652d4c6492070fe4317132cc"
+      "sha256": "0b677576505773d18584b835669b402503bdb1ac98ca103e0fcbbe65320f099d"
     },
     {
       "mode": "0755",

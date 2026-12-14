@@ -16,6 +16,10 @@ in `.sdw/agents/shared/workflow.md`.
 
 Add to `next.md`, but never reword the owner's recorded agreement; see
 `.sdw/agents/shared/workflow.md` §Stopping and handoff.
+When the plan opts into role-aware checks, record the actual implementer
+harness, provider, and model under `## Implementation identity` in `tasks.md`
+(or compact `work.md`) during implementation. The shared workflow owns the
+exact fields and comparison rule.
 
 Make only the changes the agreement authorizes, using ordinary repository
 tools. Apply test-first development where relevant, including a failing

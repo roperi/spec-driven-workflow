@@ -181,6 +181,141 @@ const artifactPath = (workDir, artifact) => {
   return target
 }
 
+// Role identity is an explicit opt-in grammar. Old records without the marker
+// retain their previous checks; the declaration is evidence, not observation.
+const roleIdentityCheck = (format, reports) => {
+  const errors = []
+  const sourceArtifact = format === 'compact' ? 'work.md' : 'plan.md'
+  const sourceContent = reports.find((report) => report.artifact === sourceArtifact)?.content
+  if (!sourceContent) return errors
+  const sections = sectionsNamed(sourceContent, 'Role agreement')
+  const source = meaningfulSection(sourceContent, 'Role agreement')
+  if (!source) {
+    if (/^[ \t]*Role identity:[^\r\n]*$/mu.test(sourceContent)) {
+      errors.push(`${sourceArtifact}: role identity marker is outside the Role agreement section`)
+    }
+    return errors
+  }
+  const allMarkers = sourceContent.match(/^[ \t]*Role identity:[^\r\n]*$/gmu) ?? []
+  const markers = [...source.matchAll(/^[ \t]*Role identity:[^\r\n]*$/gmu)].map((match) => match[0])
+  if (allMarkers.length === 0) return errors
+  if (sections.length !== 1 || markers.length !== 1 || allMarkers.length !== markers.length || !/^Role identity:[ \t]*role-aware[ \t]*$/u.test(markers[0])) {
+    errors.push(`${sourceArtifact}: malformed or repeated role-aware opt-in; use one exact 'Role identity: role-aware' line in one Role agreement section`)
+    return errors
+  }
+  const reviewArtifact = format === 'compact' ? 'work.md' : 'review.md'
+  const reviewContent = reports.find((report) => report.artifact === reviewArtifact)?.content
+  if (!reviewContent) return errors
+  const reviewReport = reports.find((report) => report.artifact === 'review.md')
+  const contextSections = format === 'compact'
+    ? sectionsNamed(reviewContent, 'Review context')
+    : sectionsNamed(reviewReport?.content ?? '', 'Candidate')
+  if (contextSections.length === 0) {
+    errors.push(`${reviewArtifact}: role-aware review must record Validation context as self, fresh, or independent`)
+    return errors
+  }
+  // Earlier Candidate sections are frozen history. The final section is the
+  // current candidate whose review check this invocation owns.
+  const activeIndex = contextSections.length - 1
+  const activeSection = contextSections[activeIndex]
+  const contextLines = activeSection.match(/^Validation context:[^\r\n]*$/gmu) ?? []
+  const context = contextLines.length === 1
+    ? contextLines[0].match(/^Validation context:[ \t]*(self|fresh|independent)[ \t]*$/u)?.[1]
+    : null
+  if (!context) {
+    errors.push(`${reviewArtifact}: current role-aware review must record exactly one Validation context as self, fresh, or independent`)
+    return errors
+  }
+  if (context !== 'independent') return errors
+  const implementationArtifact = format === 'compact' ? 'work.md' : 'tasks.md'
+  const implementationContent = reports.find((report) => report.artifact === implementationArtifact)?.content
+  const implementationSection = meaningfulSection(implementationContent ?? '', 'Implementation identity')
+  const implementationSections = implementationContent?.match(/^## Implementation identity\s*$/gmu)?.length ?? 0
+  if (implementationSections !== 1) {
+    errors.push(`${implementationArtifact}: role-aware implementation needs exactly one Implementation identity section`)
+    return errors
+  }
+  const read = (content, label, origin = sourceArtifact, section = 'role agreement') => {
+    const matches = [...content.matchAll(new RegExp(`^${label}:[ \\t]*([^\\r\\n]*?)[ \\t]*$`, 'gmu'))]
+    if (matches.length !== 1 || !matches[0][1]?.trim()) {
+      errors.push(`${origin}: ${label} is missing or repeated in ${section}`)
+      return null
+    }
+    return matches[0][1].trim().toLocaleLowerCase('en-US')
+  }
+  const plannedImplementer = ['harness', 'provider', 'model'].map((field) => read(source, `Implementer ${field}`))
+  const plannedReviewer = ['harness', 'provider', 'model'].map((field) => read(source, `Reviewer ${field}`))
+  const implementerFallbackValue = read(source, 'Implementer fallback')
+  const providerRule = read(source, 'Provider independence')
+  const approvedBy = read(source, 'Role agreement approved by')
+  const fallbackValue = read(source, 'Reviewer fallback')
+  const compact = format === 'compact'
+  const implementer = ['harness', 'provider', 'model'].map((field) => read(implementationSection ?? '', `Implementer ${field}`, implementationArtifact, 'Implementation identity'))
+  if ([...plannedImplementer, ...plannedReviewer, implementerFallbackValue, providerRule, approvedBy, fallbackValue, ...implementer].some((value) => value === null)) return errors
+  if (providerRule !== 'not required' && providerRule !== 'required') {
+    errors.push(`${sourceArtifact}: Provider independence must be 'required' or 'not required'`)
+  }
+  const parseFallback = (value) => value === 'none' ? null : (() => {
+    const match = value.match(/^harness=([^;]+); provider=([^;]+); model=(.+)$/u)
+    const fields = match?.slice(1).map((item) => item.trim())
+    return fields && fields.every(Boolean) ? fields.map((item) => item.toLocaleLowerCase('en-US')) : false
+  })()
+  const implementerFallback = parseFallback(implementerFallbackValue)
+  const reviewerFallback = parseFallback(fallbackValue)
+  if (!approvedBy || implementerFallback === false || reviewerFallback === false) {
+    errors.push(`${sourceArtifact}: role fallbacks must be 'none' or harness/provider/model tuples, and the agreement needs an approver`)
+  }
+  const matchesImplementer = (role) => implementer.every((value, index) => value === role[index])
+  if (!matchesImplementer(plannedImplementer) && !(Array.isArray(implementerFallback) && matchesImplementer(implementerFallback))) {
+    errors.push(`${implementationArtifact}: actual implementer identity does not match the named implementer role`)
+  }
+  const reviewLocation = format === 'compact' ? `work.md Review context ${activeIndex + 1}` : `review.md Candidate ${activeIndex + 1}`
+  const sectionName = compact ? 'Review context' : 'Candidate'
+  const reviewer = ['harness', 'provider', 'model'].map((field) => read(activeSection, compact ? `Review ${field}` : `Reviewer ${field}`, reviewArtifact, sectionName))
+  if (reviewer.some((value) => value === null)) return errors
+  if (reviewer.every((value, index) => value === implementer[index])) {
+    errors.push(`${reviewLocation}: independent reviewer identity equals implementer identity across harness, provider, and model`)
+  }
+  if (providerRule === 'required' && reviewer[1] === implementer[1]) {
+    errors.push(`${reviewLocation}: reviewer provider is not independent from implementer provider as required by the role agreement`)
+  }
+  if (!reviewer.every((value, index) => value === plannedReviewer[index]) && !(Array.isArray(reviewerFallback) && reviewer.every((value, index) => value === reviewerFallback[index]))) {
+    errors.push(`${reviewLocation}: reviewer identity does not match the named reviewer role`)
+  }
+  return errors
+}
+
+const availabilityAssessment = (content) => {
+  const waitingSections = sectionsNamed(content, 'Waiting on')
+  const intentLines = waitingSections.flatMap((section) => section.match(/^[ \t]*Availability (?:owner|until):[^\r\n]*$/gmu) ?? [])
+  if (intentLines.length === 0) return null
+  if (waitingSections.length !== 1) return { error: 'Waiting on section is missing or repeated' }
+  const waiting = waitingSections[0]
+  const ownerLines = [...waiting.matchAll(/^Availability owner:[ \t]*([^\r\n]*?)[ \t]*$/gmu)]
+  const deadlineLines = [...waiting.matchAll(/^Availability until:[ \t]*([^\r\n]*?)[ \t]*$/gmu)]
+  if (ownerLines.length !== 1 || !ownerLines[0][1].trim()) return { error: 'Availability owner is missing, empty, or repeated' }
+  if (deadlineLines.length !== 1 || !deadlineLines[0][1].trim()) return { error: 'Availability until is missing, empty, or repeated' }
+  const deadline = deadlineLines[0][1].trim()
+  const parsedDate = new Date(deadline)
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(deadline) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().replace('.000Z', 'Z') !== deadline) {
+    return { error: 'Availability until must be a valid UTC timestamp in YYYY-MM-DDTHH:mm:ssZ form' }
+  }
+  const until = Date.parse(deadline)
+  const remaining = until - Date.now()
+  return { owner: ownerLines[0][1].trim(), deadline, remaining, expired: remaining <= 0 }
+}
+
+const availabilityCheckErrors = (reports, { block = true } = {}) => {
+  const next = reports.find((report) => report.artifact === 'next.md')
+  if (!next) return []
+  const assessment = availabilityAssessment(next.content)
+  if (!assessment) return []
+  if (assessment.error) return [`next.md: invalid availability declaration: ${assessment.error}`]
+  if (!block) return []
+  const state = assessment.expired ? 'expired; reconcile the blocked stage with its owner' : `active for about ${Math.ceil(assessment.remaining / 60000)} minute(s)`
+  return [`next.md: stage remains blocked on ${assessment.owner}; availability window ${state} (until ${assessment.deadline}); expiry does not authorize the stage`]
+}
+
 const readWorkFile = (workDir, artifact) => {
   try {
     if (fs.lstatSync(artifactPath(workDir, artifact)).isSymbolicLink()) {
@@ -200,6 +335,18 @@ const meaningfulSection = (content, heading) => {
   const body = []
   for (let index = start + 1; index < lines.length && !/^##\s+/u.test(lines[index]) && !/^# /.test(lines[index]); index += 1) body.push(lines[index])
   return body.join('\n').trim()
+}
+
+const sectionsNamed = (content, heading) => {
+  const lines = content.split(/\r?\n/u)
+  const sections = []
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index].trim() !== `## ${heading}`) continue
+    const body = []
+    for (let cursor = index + 1; cursor < lines.length && !/^##\s+/u.test(lines[cursor]) && !/^# /.test(lines[cursor]); cursor += 1) body.push(lines[cursor])
+    sections.push(body.join('\n').trim())
+  }
+  return sections
 }
 
 // Project context presence (issue #465). The helper checks shape only: a
@@ -1781,6 +1928,8 @@ const check = (workDirValue, activity) => {
     ...reports.flatMap((report) => report.errors),
     ...taskConsistency(reports),
     ...recordConsistency(reports),
+    ...availabilityCheckErrors(reports, { block: activity !== 'handoff' }),
+    ...(activity === 'review' ? roleIdentityCheck(format, reports) : []),
     ...(CLOSURE_ACTIVITIES.has(activity) ? closureConsistency(reports) : []),
   ]
   let durability = null
@@ -2235,11 +2384,22 @@ const realDirectory = (target) => {
 // arbitrary backticked prose, absolute paths, and directory/glob references
 // (a trailing slash or a `*`) are not file locators and are never reported.
 const LOCATOR_EXTENSIONS = /\.(?:md|txt|json|mjs|cjs|js|ts|sh|py|ya?ml|toml|svg|png)$/iu
+// This deliberately small filename heuristic excludes conventional credential
+// material without opening the candidate or trying to infer prose intent.
+// Names are case-insensitive; it is not a general guarantee that other files
+// are safe to read.
+const LIKELY_CREDENTIAL_NAME = /^(?:\.env(?:\..*)?|id_(?:rsa|dsa|ecdsa|ed25519)|credentials?.*|secrets?.*|service[-_]?account.*|token.*|\.netrc|\.npmrc|[^/]+\.(?:pem|key|p12|pfx|jks|keystore))$/iu
+const likelyCredentialPath = (target) => {
+  const normalized = target.replaceAll('\\', '/').toLowerCase()
+  return LIKELY_CREDENTIAL_NAME.test(path.basename(normalized)) ||
+    normalized.split('/').includes('secrets') ||
+    /(?:^|\/)\.ssh\/config$/u.test(normalized)
+}
 const isLocator = (token) =>
   !token.startsWith('/') &&
   !token.includes('*') &&
   !token.endsWith('/') &&
-  (token.includes('/') || LOCATOR_EXTENSIONS.test(token))
+  (token.includes('/') || LOCATOR_EXTENSIONS.test(token) || likelyCredentialPath(token))
 
 // The first symlinked component of a candidate path, or null when every existing
 // component is a real directory/file. A missing component ends the walk: an
@@ -2354,6 +2514,13 @@ const authorizedReads = (workDir) => {
   }
   for (const token of [...new Set(tokens)]) {
     if (!isLocator(token)) continue
+    const destinations = token.startsWith('./')
+      ? [path.resolve(workDir, token)]
+      : [path.resolve(workDir, token), ...(checkoutRoot && checkoutRoot !== workDir ? [path.resolve(checkoutRoot, token)] : [])]
+    if (likelyCredentialPath(token) || destinations.some(likelyCredentialPath)) {
+      diagnostics.push(`Excluded likely credential locator: ${token} (filename matches a conventional credential name; not authorized)`)
+      continue
+    }
     const resolution = resolveNamedLocator(token, workDir, checkoutRoot)
     if (resolution.status === 'resolved') {
       add(resolution.absolute)
@@ -2614,6 +2781,8 @@ const resume = (value) => {
   const compact = nextReport !== undefined && parseNextRecord(nextReport.content, workDir).record?.format === 'compact'
   const assurance = compact ? { errors: [], profile: null } : hardenedConsistency(workDir, 'resume', reports)
   inconsistencies.push(...assurance.errors)
+  const availability = nextReport ? availabilityAssessment(nextReport.content) : null
+  if (availability?.error) inconsistencies.push(`next.md: invalid availability declaration: ${availability.error}`)
   const resumePlan = reports.find((report) => report.artifact === 'plan.md')
   const resumeComplete = nextReport !== undefined && parseNextRecord(nextReport.content, workDir).record?.status === 'complete'
   // Closed work is not planned further, so a later-adopted constitution does not reopen it.
@@ -2662,6 +2831,9 @@ const resume = (value) => {
     recordNote,
     promptNote,
     reconciliationNote,
+    ...(availability && !availability.error
+      ? [`Availability: blocked on ${availability.owner}; ${availability.expired ? `expired at ${availability.deadline}; reconcile with the owner` : `about ${Math.ceil(availability.remaining / 60000)} minute(s) remain until ${availability.deadline}`}; expiry does not authorize starting the stage.`]
+      : []),
     durabilityNote,
     checkpoint.note,
     `Artifacts: ${available.join(', ') || '(none)'}`,

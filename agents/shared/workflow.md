@@ -226,6 +226,16 @@ when the saved responsibility requires it without a stop-and-ask gate. Expand
 into historical records only when a current pointer or an unresolved obligation
 requires them. No reading or token budget applies, and no required record is
 skipped; durable history stays discoverable by explicit path.
+The helper excludes case-insensitive `.env`/`.env.*`, `id_rsa`, `id_dsa`,
+`id_ecdsa`, and `id_ed25519` names, `.pem`, `.key`, `.p12`, `.pfx`, `.jks`, and
+`.keystore` files, `credentials*`, `secrets*`, `service-account*`, `token*`,
+`.netrc`, `.npmrc`, `.ssh/config`, files under a `secrets/` directory, and
+`.aws/credentials`; the wildcard basename forms include suffixes such as
+`credentials-prod.json` and `token_backup.json` (service-account may use a
+hyphen or underscore). It reports these separately. Honor that diagnostic even
+when a record names the path positively. This case-insensitive filename rule
+does not inspect contents, enforce an operating-system read sandbox, or
+establish that other files are safe.
 
 ## Direct bounded-stage invocation
 
@@ -814,6 +824,60 @@ same kind, and `independent` is a different harness, model, or vendor.
 Same-context review must never be described as independent. `independent` is the
 recommended default for material/contract and protected-seed work, but the choice
 is recorded, not mandated; trivial work may be `self`.
+
+### Opt-in role identity agreement
+
+A work item opts into structural role checks by recording `Role identity:
+role-aware` under exactly one `## Role agreement` section in `plan.md`, or in
+compact `work.md`. Without that exact line, old records retain their existing
+checks. The agreement records these exact, single-line fields in that section:
+
+```text
+Role identity: role-aware
+Role agreement approved by: <owner>
+Implementer harness: <name>
+Implementer provider: <name>
+Implementer model: <name>
+Implementer fallback: none
+Reviewer harness: <name>
+Reviewer provider: <name>
+Reviewer model: <name>
+Reviewer fallback: none
+Provider independence: required
+```
+
+Each role's fallback is either `none` or one nonempty tuple in this exact form:
+`harness=<name>; provider=<name>; model=<name>`. `Provider independence` is
+`required` or `not required`. These fields record the named implementer and
+reviewer, the owner's recorded approval, and any pre-approved role fallback;
+they do not prove who actually ran or who approved. An independent review records
+the actual implementer under `## Implementation identity` in `tasks.md` and the
+actual reviewer in the review `Candidate` section, each with harness, provider,
+and model fields. The helper fails an independent review for a
+missing role field, a reviewer tuple equal to the implementer tuple, a reviewer
+outside the named role and its recorded fallback, or a same-provider reviewer
+when provider independence is required. Comparisons trim surrounding whitespace
+and ignore case. In normal `review.md`, the final `Candidate` section is the
+current candidate; earlier sections remain frozen history and are not checked
+against the current role agreement. The current section has exactly one
+`Validation context: <one value>` line, where the value is `self`, `fresh`, or
+`independent`. A duplicate or conflicting context line within that section is an
+error. If the current context is `independent`, its reviewer fields are checked
+against the current implementation identity and role agreement. `self` and
+`fresh` retain their prior identity-check behavior. Compact work records
+implementation identity under `## Implementation identity` in `work.md`, and
+reviewer identity under `## Review context` with exactly one context line and
+`Review harness/provider/model` fields. The final Review context section is
+current; earlier sections remain history. Duplicate or conflicting context
+lines within the current section are an error.
+
+If a named role is unavailable, use only its recorded fallback. If there is no
+approved fallback, stop and record the blocked stage and its owner. Under
+`next.md`'s `## Waiting on`, a UTC availability window uses exactly one
+`Availability owner: <owner>` and one `Availability until: YYYY-MM-DDTHH:mm:ssZ`
+line. `resume` reports remaining time or expiry; malformed or incomplete fields
+are explicit diagnostics. The blocked stage remains blocked before and after
+expiry until its owner reconciles the handoff. Expiry is never authorization.
 
 `review.md` is the pre-publication artifact. It takes one section per published
 candidate (one section for an item delivered through a single pull request;

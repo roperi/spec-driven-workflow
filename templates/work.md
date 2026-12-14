@@ -16,6 +16,23 @@ final result, and no separate demonstration milestone is forced. See the shared
 guidance on the first useful demonstration and proportionality in
 `.sdw/agents/shared/workflow.md`.
 
+## Role agreement
+
+TODO: opt into the shared role identity grammar only when role-aware checks are
+agreed for this compact work item.
+
+## Implementation identity
+
+TODO: for role-aware compact work, record the actual implementer harness,
+provider, and model when implementation occurs.
+
+## Review context
+
+TODO: when reviewing, record the context (`self`, `fresh`, or `independent`) in
+exactly one `Validation context: <one value>` line and actual reviewer `Review
+harness/provider/model` fields using the shared role identity grammar. The
+actual implementer fields belong in Implementation identity above.
+
 ## Actions and Progress
 
 TODO: record actions as they occur, including partial and interrupted states, and
