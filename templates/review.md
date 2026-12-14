@@ -3,7 +3,12 @@
 ## Candidate
 
 TODO: identify the candidate revision, worktree, and dirty state, and record the
-review context (`self`, `fresh`, or `independent`).
+review context (`self`, `fresh`, or `independent`) in exactly one line
+`Validation context: <one value>` using the selected value. For an opted-in
+role-aware independent review, add exactly one each of
+`Reviewer harness/provider/model` using the agreed identity grammar in
+`.sdw/agents/shared/workflow.md`. The actual implementer identity is recorded
+during implementation in `tasks.md`.
 
 ## Findings
 

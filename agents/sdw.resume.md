@@ -34,6 +34,13 @@ current record names may be followed when the saved responsibility requires it
 without a stop-and-ask gate. Verify the observed checkout belongs to this
 work item before editing; an inherited sibling/parent record is a mismatch to
 reconcile openly, not silently.
+The helper excludes case-insensitive `.env`/`.env.*`, conventional SSH private
+key names, common private-key/key-store extensions, credential and token
+basenames beginning `credential`, `secret`, `service-account`/`service_account`,
+or `token`, `.netrc`, `.npmrc`, `.ssh/config`, files under `secrets/`, and
+`.aws/credentials`; it reports these separately. Honor that diagnostic even
+when a record names the path positively. This filename rule does not inspect
+contents, enforce a read sandbox, or establish that other files are safe.
 
 The helper never advances or repairs state, and neither do you by invention.
 Pending or interrupted work stays pending until its actual evidence is
@@ -44,6 +51,12 @@ helper saves and rerun the matching check. If material intent, ownership, or
 authority is missing, record the blocker and give the smallest concrete
 decision the user must make — do not guess. Known/contradictory next
 metadata is reported, never silently mapped to a different stage.
+
+Read any availability report as a waiting window only: an active or expired
+window leaves the blocked stage unauthorized until its owner reconciles it.
+Malformed or incomplete availability fields are diagnostics to resolve with the
+owner, never permission to proceed. The exact UTC grammar lives in
+`.sdw/agents/shared/workflow.md`.
 
 A waiting assess decision resumes from `assess.md`: recover the question, the
 pass marks, the evidence, and the recorded recommendation, and wait for the

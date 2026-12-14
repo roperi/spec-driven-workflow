@@ -34,12 +34,24 @@ Apply the shared pre-publication review rule in
 `.sdw/agents/shared/workflow.md`: record the context, run the executable judge
 probe for a protected seed or a claimed complete/universal oracle, and never
 self-close a semantic decline about the judge or contract you authored.
+For an opted-in role-aware independent review, read the actual implementer
+identity recorded during implementation in `tasks.md` and record the actual
+reviewer harness, provider, and model under `Candidate` in `review.md`, then run
+the structural review check. Compact work records implementation identity in
+`work.md` and the reviewer under `Review context`. The shared grammar defines
+the role agreement, fallback, and availability behavior.
 
 Return actionable, consolidated findings with cause, owner, and evidence, and
 return lifecycle-owner reassessment when recurrence or a material decision
 requires it instead of inventing the decision or automatically invoking another
 reviewer. Apply the delegation and repair handoff rule in
 `.sdw/agents/shared/workflow.md`.
+
+In the current normal `Candidate` section, write exactly one
+`Validation context: <one value>` line, using `self`, `fresh`, or `independent`.
+Preserve earlier frozen candidate sections. The shared role-identity grammar
+defines the opt-in identity fields, actual implementation record, and current
+candidate check.
 
 Review is bounded: ordinary findings return to the accountable implementer for
 targeted repair and revalidation without a mandatory new full planning or review

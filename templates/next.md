@@ -27,6 +27,7 @@ TODO: identify the concrete next work and link the substantive records it depend
 ## Waiting on
 
 TODO: write `Nothing pending.`, or the condition that must resolve and who owns it, or — for `reconcile` — the observed external condition and its evidence source, or — for `abandoned` — why the work ended without completion. Where a person must act, say in plain English what they must do and why the work is waiting.
+For an availability window, add exactly one `Availability owner: <owner>` and one `Availability until: YYYY-MM-DDTHH:mm:ssZ` line. The shared role identity rule defines resume reporting and reconciliation; expiry never authorizes the stage.
 
 ## Work context
 

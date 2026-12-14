@@ -103,6 +103,12 @@ Hardened plans add the eight ordered Assurance fields and a `## Cohesion Groups`
 section. The complete hardened grammar lives once in
 `.sdw/agents/shared/workflow.md`; do not restate it.
 
+When the agreed scope requires role identity checks, record the exact opt-in
+`## Role agreement` grammar in `plan.md` (or compact `work.md`), including the
+recorded approver and any pre-approved fallback. The grammar and compatibility
+rule live in `.sdw/agents/shared/workflow.md`; do not create provider lists or
+infer approval from the helper.
+
 ## Break down into tasks
 
 Write `tasks.md` with stable task IDs (`- [ ] T### — description`), the

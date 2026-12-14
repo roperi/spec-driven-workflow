@@ -7,6 +7,11 @@ earliest safe useful observable checkpoint before independent breadth. See the
 shared guidance on the first useful demonstration in
 `.sdw/agents/shared/workflow.md`.
 
+## Role agreement
+
+TODO: use the role identity grammar from `.sdw/agents/shared/workflow.md` when
+this plan opts in; otherwise state that role-aware checks are not enabled.
+
 ## Constitution Check
 
 TODO: read `.sdw/project-context/constitution.md` and `technical-context.md`

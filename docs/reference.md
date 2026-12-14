@@ -87,6 +87,22 @@ declined, or escalated finding is recorded at item level (owner and trigger) and
 is never auto-filed as a per-finding tracker issue. The exact rule lives in the
 [shared workflow instructions](../agents/shared/workflow.md).
 
+Work items may explicitly opt in to structural role checks with `Role identity:
+role-aware` in a `## Role agreement` section. The plan records harness,
+provider, and model separately for the implementer and reviewer, plus a
+pre-approved fallback for each role or `none` and any provider independence
+rule. The implementation records its actual identity in `tasks.md`; review
+records one `Validation context: <one value>` line and the actual reviewer in
+the current `Candidate` section; earlier published candidate sections remain
+frozen history. Compact work records implementation identity and reviewer
+context in `work.md`. The helper compares only those recorded
+declarations. It cannot verify what actually ran or infer approval. Older
+records without the marker keep their prior checks. When a role is unavailable,
+use only its recorded fallback or stop with its owner. A `next.md` waiting window
+uses `Availability owner` and a UTC `Availability until` timestamp. Resume
+reports the remaining time or expiry; expiry never authorizes the blocked stage.
+The exact grammar is in the [shared workflow instructions](../agents/shared/workflow.md).
+
 The retrospective is a **process retrospective**: `Outcome`, `What Worked`,
 `Friction`, and a few bounded `Improvements` (each owned, with an explicit
 trigger). Deferred product or technical work is out of it: route those items to
@@ -533,7 +549,14 @@ distinct matches are an ambiguity diagnostic, and a symlinked path component or
 no match is reported rather than silently dropped. The inventory is a positive
 list, not an exhaustive grant of authority, so an explicit pointer a current
 record names may be followed when the saved responsibility requires it without a
-stop-and-ask gate. After
+stop-and-ask gate. The helper excludes case-insensitive `.env`/`.env.*`,
+conventional SSH private-key names, common private-key/key-store extensions,
+basenames beginning `credential`, `secret`, `service-account`/`service_account`,
+or `token`, `.netrc`, `.npmrc`, `.ssh/config`, files under `secrets/`, and
+`.aws/credentials`; suffixes are included (for example
+`credentials-prod.json`). It reports these separately even when named
+positively. Honor that diagnostic. This filename rule does not inspect contents,
+enforce a read sandbox, or establish that other files are safe. After
 selecting the exact directory, read the current `next.md` and the records the
 saved responsibility needs — current decisions, blockers, material rationale,
 relevant prior failed attempts, and explicit source/evidence locators — and read
