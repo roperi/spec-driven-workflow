@@ -11,6 +11,12 @@ import { AGENT_FILES, SHARED_WORKFLOW_FILE } from './agents.mjs'
 
 const VERSION = '3.0.0-next'
 const MANIFEST = '.sdw/install.json'
+// Present only while a run is writing, or after one stopped partway. Every new
+// content is staged under a fresh name beside its destination and then renamed
+// into place, so a planned write whose staged file is gone did happen; one still
+// staged did not.
+const PENDING = '.sdw/install.pending.json'
+const STAGED_NAME = /^\.sdw-staged-[0-9a-f]{32}$/u
 const CANONICAL_AGENTS = AGENT_FILES
 const TEMPLATES = ['assess.md', 'scope.md', 'spec.md', 'plan.md', 'tasks.md', 'validation.md', 'retrospect.md', 'next.md', 'review.md', 'work.md', 'constitution.md', 'technical-context.md']
 const DOCS = ['integrations.md']
@@ -150,15 +156,19 @@ const selectedSkills = (raw, manifest, command) => {
   return skills
 }
 
-// Skill folders SDW may not write into: a symlink, or anything present that the
-// manifest does not own. An empty folder holds nothing to preserve.
-const skillObstacles = (targetRoot, owned) => SKILL_DIRS.flatMap((directory) => {
+// Empty folders, and files an unfinished run staged, are nothing to preserve.
+const holdsNothing = (targetRoot, directory, staged) => fs.readdirSync(path.join(targetRoot, directory), { withFileTypes: true })
+  .every((entry) => entry.isDirectory() ? holdsNothing(targetRoot, `${directory}/${entry.name}`, staged) : staged.has(`${directory}/${entry.name}`))
+
+// Skill folders SDW may not write into: a symlink, or anything present that it
+// does not own.
+const skillObstacles = (targetRoot, owned, staged = new Set()) => SKILL_DIRS.flatMap((directory) => {
   const target = path.join(targetRoot, directory)
   const stat = lstatOrNull(target)
   if (!stat) return []
   if (stat.isSymbolicLink()) return [{ directory, kind: 'symlink' }]
   if (owned.some((file) => file.startsWith(`${directory}/`))) return []
-  if (stat.isDirectory() && !fs.readdirSync(target).length) return []
+  if (stat.isDirectory() && holdsNothing(targetRoot, directory, staged)) return []
   return [{ directory, kind: stat.isDirectory() ? 'folder' : 'file' }]
 })
 
@@ -190,18 +200,18 @@ const failHandCopy = (targetRoot, obstacles, destinations) => {
   fail('OWNERSHIP_CONFLICT', `${blocking[0].directory}: not owned by SDW; it looks like a hand copy of the coordinator skill. To continue, ${steps}, then rerun.${afterwards}`)
 }
 
-const validateManifestPaths = (targetRoot, parsed) => {
+const validateManifestPaths = (targetRoot, parsed, code = 'MANIFEST_INVALID', label = MANIFEST) => {
   const managedPaths = [...Object.keys(parsed.files), ...Object.keys(parsed.blocks ?? {})]
   for (const relative of managedPaths) {
-    if (typeof relative !== 'string' || relative === '') fail('MANIFEST_INVALID', `${MANIFEST}: managed path must be a non-empty string`)
+    if (typeof relative !== 'string' || relative === '') fail(code, `${label}: managed path must be a non-empty string`)
     const segments = relative.split(/[\\/]/u)
     if (path.isAbsolute(relative) || segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
-      fail('MANIFEST_INVALID', `${MANIFEST}: unsafe managed path '${relative}'; repair or remove the unrecognized manifest before retrying`)
+      fail(code, `${label}: unsafe managed path '${relative}'; repair or remove the unrecognized file before retrying`)
     }
-    if (segments.includes('.git')) fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' targets Git metadata`)
+    if (segments.includes('.git')) fail(code, `${label}: managed path '${relative}' targets Git metadata`)
     const target = path.join(targetRoot, relative)
     if (target !== path.join(targetRoot, ...segments) || !target.startsWith(`${targetRoot}${path.sep}`)) {
-      fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' escapes the target repository`)
+      fail(code, `${label}: managed path '${relative}' escapes the target repository`)
     }
     let current = targetRoot
     for (const [index, segment] of segments.entries()) {
@@ -209,7 +219,7 @@ const validateManifestPaths = (targetRoot, parsed) => {
       if (!lstatOrNull(current)?.isSymbolicLink()) continue
       const directory = segments.slice(0, index + 1).join('/')
       if (SKILL_DIRS.includes(directory)) failHandCopy(targetRoot, skillObstacles(targetRoot, Object.keys(parsed.files)), [directory])
-      fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' contains a symlink`)
+      fail(code, `${label}: managed path '${relative}' contains a symlink`)
     }
   }
 }
@@ -226,6 +236,118 @@ const readManifest = (targetRoot) => {
     if (error instanceof InstallerError) throw error
     fail('MANIFEST_INVALID', `${MANIFEST}: cannot read installation ownership: ${error.message}`)
   }
+}
+
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isHash = (value) => typeof value === 'string' && /^[0-9a-f]{64}$/u.test(value)
+const isHashMap = (value) => isObject(value) && Object.values(value).every((hashes) => Array.isArray(hashes) && hashes.every(isHash))
+
+const readPending = (targetRoot) => {
+  const filename = assertSafeDestination(targetRoot, PENDING)
+  const stat = lstatOrNull(filename)
+  if (!stat) return null
+  const invalid = (reason) => fail('PENDING_INVALID', `${PENDING}: ${reason}; repair this record of an interrupted run, or remove it (files that run wrote are then not owned by SDW) before retrying`)
+  if (!stat.isFile()) invalid('not a regular file')
+  let parsed
+  try { parsed = JSON.parse(fs.readFileSync(filename, 'utf8')) } catch (error) { invalid(`cannot read: ${error.message}`) }
+  if (!isObject(parsed) || parsed.schema_version !== 1 || !['staging', 'committing'].includes(parsed.phase) || typeof parsed.notice !== 'boolean' ||
+    !isObject(parsed.written) || !isHashMap(parsed.written.files) || !isHashMap(parsed.written.blocks) ||
+    !isObject(parsed.planned) || !Array.isArray(parsed.discard) || !Object.values(parsed.planned).every((entry) => isObject(entry) &&
+      isHash(entry.hash) && typeof entry.staged === 'string' && [undefined, true].includes(entry.block))) invalid('unrecognized content')
+  const staged = [...parsed.discard, ...Object.values(parsed.planned).map((entry) => entry.staged)]
+  if (!staged.every((entry) => typeof entry === 'string' && STAGED_NAME.test(path.posix.basename(entry))) ||
+    Object.entries(parsed.planned).some(([relative, entry]) => path.posix.dirname(entry.staged) !== path.posix.dirname(relative))) invalid('unsafe staged path')
+  validateManifestPaths(targetRoot, { files: { ...parsed.written.files, ...parsed.planned }, blocks: parsed.written.blocks }, 'PENDING_INVALID', PENDING)
+  validateManifestPaths(targetRoot, { files: Object.fromEntries(staged.map((entry) => [entry, true])) }, 'PENDING_INVALID', PENDING)
+  return parsed
+}
+
+// What earlier unfinished runs are known to have written: the confirmed hashes
+// they carried forward, and each planned write whose staged file is gone after
+// every staged file had been created.
+const writtenBy = (targetRoot, pending) => {
+  const written = { files: { ...pending?.written.files }, blocks: { ...pending?.written.blocks } }
+  if (pending?.phase !== 'committing') return written
+  for (const [relative, { hash, staged, block }] of Object.entries(pending.planned)) {
+    if (lstatOrNull(path.join(targetRoot, staged))) continue
+    const listed = block ? written.blocks : written.files
+    listed[relative] = [...new Set([...(listed[relative] ?? []), hash])]
+  }
+  return written
+}
+
+// The contents SDW is known to own at a path.
+const ownedHashes = ({ manifest, written }, kind, relative) => [manifest?.[kind]?.[relative], ...(written[kind][relative] ?? [])].filter(Boolean)
+const ownedFiles = ({ manifest, written }) => [...new Set([...Object.keys(manifest?.files ?? {}), ...Object.keys(written.files)])]
+
+// Staged files an earlier run listed and left behind.
+const leftStaged = (targetRoot, pending) => [...new Set([...(pending?.discard ?? []), ...Object.values(pending?.planned ?? {}).map((entry) => entry.staged)])]
+  .filter((relative) => lstatOrNull(path.join(targetRoot, relative))?.isFile())
+
+// A fresh name in the destination's own folder, so the rename stays on its mount.
+const stagedName = () => `.sdw-staged-${crypto.randomBytes(16).toString('hex')}`
+const stagedPathFor = (relative) => path.posix.join(path.posix.dirname(relative), stagedName())
+
+// Exclusive create: a file that already has the name is never touched.
+const createStaged = (filename, content) => {
+  fs.mkdirSync(path.dirname(filename), { recursive: true })
+  fs.writeFileSync(filename, content, { flag: 'wx', mode: 0o600 })
+}
+
+// For the two files the record cannot list: itself, and the exclude file.
+const atomicWrite = (target, content, staged) => {
+  try {
+    createStaged(staged, content)
+    if (process.env.SDW_TEST_INTERRUPT_BEFORE_RENAME === '1') throw new Error('injected interruption before rename')
+    fs.renameSync(staged, target)
+  } catch (error) {
+    if (error.code !== 'EEXIST') try { fs.unlinkSync(staged) } catch {}
+    throw error
+  }
+}
+
+const writeRecord = (targetRoot, record) => atomicWrite(path.join(targetRoot, PENDING), `${JSON.stringify(record, null, 2)}\n`, path.join(targetRoot, stagedPathFor(PENDING)))
+
+// Removes what installer runs staged: the listed files and, because the record
+// cannot list its own, any staged name directly in .sdw/.
+const discardStaged = (targetRoot, listed) => {
+  const folder = path.dirname(PENDING)
+  const own = lstatOrNull(path.join(targetRoot, folder))?.isDirectory()
+    ? fs.readdirSync(path.join(targetRoot, folder)).filter((name) => STAGED_NAME.test(name)).map((name) => `${folder}/${name}`)
+    : []
+  for (const relative of new Set([...listed, ...own])) {
+    const target = path.join(targetRoot, relative)
+    if (lstatOrNull(target)?.isFile()) fs.unlinkSync(target)
+  }
+}
+
+// Record first, with what is already confirmed; only then discard the earlier
+// run's staged files, stage this run's, and declare the renames begun.
+const stageRun = (targetRoot, writes, { written, stale, notice }) => {
+  for (const plan of writes) plan.staged = stagedPathFor(plan.relative)
+  const record = {
+    schema_version: 1,
+    phase: 'staging',
+    written,
+    planned: Object.fromEntries(writes.map(({ relative, hash, staged, block }) => [relative, { hash, staged, ...(block ? { block } : {}) }])),
+    // Kept until they are gone, so a second interruption cannot strand them.
+    discard: stale,
+    notice,
+  }
+  writeRecord(targetRoot, record)
+  discardStaged(targetRoot, stale)
+  if (!writes.length) return
+  for (const plan of writes) {
+    try { createStaged(path.join(targetRoot, plan.staged), plan.content) } catch (error) {
+      // Someone else's file has the name: take it off the list of ours.
+      if (error.code === 'EEXIST') {
+        delete record.planned[plan.relative]
+        writeRecord(targetRoot, record)
+      }
+      throw error
+    }
+  }
+  writeRecord(targetRoot, { ...record, phase: 'committing', discard: [] })
 }
 
 const modeOf = (values, manifest) => {
@@ -386,47 +508,44 @@ line still starts with TODO: is an unapproved draft and does not bind. Reading
 them does not activate SDW.
 ${END}`
 
-const replaceBlock = (current, block, expectedHash, relative, manifest) => {
+const replaceBlock = (current, block, owned, relative) => {
   const start = current.indexOf(BEGIN)
   const finish = current.indexOf(END)
   if ((start >= 0) !== (finish >= 0) || finish < start) fail('BLOCK_CONFLICT', `${relative}: managed block markers are incomplete; repair the file manually`)
   if (start < 0) return current ? `${current.replace(/\s*$/u, '')}\n\n${block}\n` : `${block}\n`
   const oldBlock = current.slice(start, finish + END.length)
-  if (!expectedHash || sha256(oldBlock) !== expectedHash) fail('BLOCK_CONFLICT', `${relative}: existing managed block is locally modified or unrecognized; preserve it and repair manually`)
+  if (!owned.includes(sha256(oldBlock))) fail('BLOCK_CONFLICT', `${relative}: existing managed block is locally modified or unrecognized; preserve it and repair manually`)
   return `${current.slice(0, start)}${block}${current.slice(finish + END.length)}`
 }
 
-const prepareFile = (plans, targetRoot, relative, content, manifest) => {
+const prepareFile = (plans, targetRoot, relative, content, records) => {
   const target = assertSafeDestination(targetRoot, relative)
-  const expected = manifest?.files?.[relative]
+  const owned = ownedHashes(records, 'files', relative)
   let current
   try { current = fs.readFileSync(target) } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${relative}: cannot read destination: ${error.message}`) }
-  if (current && expected && sha256(current) !== expected) fail('OWNERSHIP_CONFLICT', `${relative}: locally modified managed file; preserve it and retry after review`)
-  if (current && !expected) fail('OWNERSHIP_CONFLICT', `${relative}: existing destination is not owned by SDW; preserve it and resolve the conflict manually`)
+  if (current && owned.length && !owned.includes(sha256(current))) fail('OWNERSHIP_CONFLICT', `${relative}: locally modified managed file; preserve it and retry after review`)
+  if (current && !owned.length) fail('OWNERSHIP_CONFLICT', `${relative}: existing destination is not owned by SDW; preserve it and resolve the conflict manually`)
   const desired = Buffer.from(content)
   plans.push({ type: current ? (Buffer.compare(current, desired) === 0 ? 'unchanged' : 'update') : 'create', relative, content: desired, hash: sha256(desired) })
 }
 
-const prepareBlock = (plans, targetRoot, relative, block, manifest) => {
+// The hash of the block now in the file, or null when there is none to read.
+const blockOnDisk = (targetRoot, relative) => {
+  const target = path.join(targetRoot, relative)
+  if (!lstatOrNull(target)?.isFile()) return null
+  const current = fs.readFileSync(target, 'utf8')
+  const start = current.indexOf(BEGIN)
+  const finish = current.indexOf(END)
+  return start >= 0 && finish >= start ? sha256(current.slice(start, finish + END.length)) : null
+}
+
+const prepareBlock = (plans, targetRoot, relative, block, records) => {
   const target = path.join(targetRoot, relative)
   if (lstatOrNull(target)?.isSymbolicLink()) fail('UNSAFE_PATH', `${relative}: destination is a symlink`)
   let current = ''
   try { current = fs.readFileSync(target, 'utf8') } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${relative}: cannot read destination: ${error.message}`) }
-  const content = replaceBlock(current, block, manifest?.blocks?.[relative], relative, manifest)
+  const content = replaceBlock(current, block, ownedHashes(records, 'blocks', relative), relative)
   plans.push({ type: current ? (content === current ? 'unchanged' : 'update') : 'create', relative, content: Buffer.from(content), hash: sha256(block), block: true })
-}
-
-const atomicWrite = (target, content) => {
-  fs.mkdirSync(path.dirname(target), { recursive: true })
-  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.tmp`)
-  try {
-    fs.writeFileSync(temporary, content, { flag: 'wx', mode: 0o600 })
-    if (process.env.SDW_TEST_INTERRUPT_BEFORE_RENAME === '1') throw new Error('injected interruption before rename')
-    fs.renameSync(temporary, target)
-  } catch (error) {
-    try { fs.unlinkSync(temporary) } catch {}
-    throw error
-  }
 }
 
 // A removed skill file leaves no empty skill folder behind; rmdir refuses a
@@ -435,22 +554,27 @@ const removeEmptySkillFolders = (targetRoot, relative) => {
   const directory = SKILL_DIRS.find((candidate) => relative.startsWith(`${candidate}/`))
   if (!directory) return
   for (let current = path.posix.dirname(relative); current.length >= directory.length; current = path.posix.dirname(current)) {
-    try { fs.rmdirSync(path.join(targetRoot, current)) } catch (error) { if (error.code === 'ENOTEMPTY' || error.code === 'ENOENT') continue; throw error }
+    try { fs.rmdirSync(path.join(targetRoot, current)) } catch (error) { if (['ENOTEMPTY', 'ENOENT', 'ENOTDIR'].includes(error.code)) continue; throw error }
   }
 }
 
-const applyPlans = (plans, targetRoot, dryRun) => {
+// Removals and the folders they empty come before the manifest stops naming them.
+const applyPlans = (plans, targetRoot, dryRun, vanished) => {
   for (const plan of plans) {
+    if (plan.relative === MANIFEST && !dryRun) for (const relative of vanished) removeEmptySkillFolders(targetRoot, relative)
     if (plan.type === 'unchanged') {
       process.stdout.write(`Unchanged ${plan.relative}\n`)
       continue
     }
     process.stdout.write(`${dryRun ? 'Would ' : ''}${plan.type} ${plan.relative}\n`)
-    if (!dryRun) {
-      if (plan.type === 'remove') {
-        fs.unlinkSync(path.join(targetRoot, plan.relative))
-        removeEmptySkillFolders(targetRoot, plan.relative)
-      } else atomicWrite(plan.target ?? path.join(targetRoot, plan.relative), plan.content)
+    if (dryRun) continue
+    if (plan.type === 'remove') {
+      fs.unlinkSync(path.join(targetRoot, plan.relative))
+      removeEmptySkillFolders(targetRoot, plan.relative)
+    } else if (plan.exclude) {
+      atomicWrite(plan.target, plan.content, path.join(path.dirname(plan.target), stagedName()))
+    } else {
+      fs.renameSync(path.join(targetRoot, plan.staged), path.join(targetRoot, plan.relative))
     }
   }
 }
@@ -459,6 +583,10 @@ const main = async (values) => {
   const targetRoot = gitRoot()
   if (isSourceRepository(targetRoot)) fail('SOURCE_REPOSITORY_TARGET', 'refusing to install into the Spec Driven Workflow source repository')
   const manifest = readManifest(targetRoot)
+  const pending = readPending(targetRoot)
+  const records = { manifest, written: writtenBy(targetRoot, pending) }
+  const stale = leftStaged(targetRoot, pending)
+  const staged = new Set(stale)
   const tools = selectedTools(values.tools, manifest, values.command)
   const mode = modeOf(values, manifest)
   const skills = selectedSkills(values.skills, manifest, values.command)
@@ -472,29 +600,29 @@ const main = async (values) => {
     const content = await readFile(relative)
     const destination = `.sdw/${path.basename(relative)}`
     desiredPaths.add(destination)
-    prepareFile(plans, targetRoot, destination, content, manifest)
+    prepareFile(plans, targetRoot, destination, content, records)
   }
   for (const agent of CANONICAL_AGENTS) {
     const content = await readFile(`agents/${agent}`)
     const destination = `.sdw/agents/${agent}`
     desiredPaths.add(destination)
-    prepareFile(plans, targetRoot, destination, content, manifest)
+    prepareFile(plans, targetRoot, destination, content, records)
   }
   const sharedContent = await readFile(`agents/${SHARED_WORKFLOW_FILE}`)
   const sharedDestination = `.sdw/agents/${SHARED_WORKFLOW_FILE}`
   desiredPaths.add(sharedDestination)
-  prepareFile(plans, targetRoot, sharedDestination, sharedContent, manifest)
+  prepareFile(plans, targetRoot, sharedDestination, sharedContent, records)
   for (const template of TEMPLATES) {
     const content = await readFile(`templates/${template}`)
     const destination = `.sdw/templates/${template}`
     desiredPaths.add(destination)
-    prepareFile(plans, targetRoot, destination, content, manifest)
+    prepareFile(plans, targetRoot, destination, content, records)
   }
   for (const doc of DOCS) {
     const content = await readFile(`docs/${doc}`)
     const destination = `.sdw/docs/${doc}`
     desiredPaths.add(destination)
-    prepareFile(plans, targetRoot, destination, content, manifest)
+    prepareFile(plans, targetRoot, destination, content, records)
   }
 
   const rendererLoaded = await loadRenderer(source, readFile)
@@ -509,7 +637,7 @@ const main = async (values) => {
           : renderer.renderOpenCode(sourcePath(rendererRoot, `agents/${agent}`))
       const destination = nativeRelative(tool, agent)
       desiredPaths.add(destination)
-      prepareFile(plans, targetRoot, destination, content, manifest)
+      prepareFile(plans, targetRoot, destination, content, records)
     }
   }
   if (tools.includes('claude')) {
@@ -517,27 +645,32 @@ const main = async (values) => {
     desiredPaths.add(destination)
     // The rule is a standalone generated file, so it carries the final newline
     // that the managed-block path adds for AGENTS.md.
-    prepareFile(plans, targetRoot, destination, `${bootstrapBlock()}\n`, manifest)
+    prepareFile(plans, targetRoot, destination, `${bootstrapBlock()}\n`, records)
   }
   if (skills.includes('coordinator')) {
     const directories = [
       ...(tools.some((tool) => tool === 'codex' || tool === 'opencode') ? [SHARED_SKILL_DIR] : []),
       ...(tools.includes('claude') ? [CLAUDE_SKILL_DIR] : []),
     ]
-    failHandCopy(targetRoot, skillObstacles(targetRoot, Object.keys(manifest?.files ?? {})), directories)
+    failHandCopy(targetRoot, skillObstacles(targetRoot, ownedFiles(records), staged), directories)
     for (const file of SKILL_FILES) {
       const content = await readFile(`skills/sdw-coordinator/${file}`)
       for (const directory of directories) {
         const destination = `${directory}/${file}`
         desiredPaths.add(destination)
-        prepareFile(plans, targetRoot, destination, content, manifest)
+        prepareFile(plans, targetRoot, destination, content, records)
       }
     }
   }
   // local-only never edits AGENTS.md: an existing block stays (and its recorded
-  // hash is kept so a later switch back still recognizes it).
-  const keptAgentsHash = mode === 'local-only' ? manifest?.blocks?.['AGENTS.md'] : undefined
-  if (mode !== 'local-only') prepareBlock(plans, targetRoot, 'AGENTS.md', bootstrapBlock(), manifest)
+  // hash is kept so a later switch back still recognizes it). An owned block on
+  // disk wins: an unfinished run may have written a newer one.
+  let keptAgentsHash
+  if (mode === 'local-only') {
+    const onDisk = blockOnDisk(targetRoot, 'AGENTS.md')
+    keptAgentsHash = ownedHashes(records, 'blocks', 'AGENTS.md').includes(onDisk) ? onDisk : manifest?.blocks?.['AGENTS.md']
+  }
+  if (mode !== 'local-only') prepareBlock(plans, targetRoot, 'AGENTS.md', bootstrapBlock(), records)
   const exclusion = mode !== 'tracked'
     ? prepareExclude(plans, targetRoot, excludePatterns(mode, tools))
     : (values.mode || manifest?.mode) ? prepareExclude(plans, targetRoot, null) : null
@@ -546,17 +679,22 @@ const main = async (values) => {
   // another worktree widened.
   const ownPatterns = excludePatterns(mode, tools)
 
-  if (manifest) {
-    for (const relative of Object.keys(manifest.files)) {
-      if (relative === MANIFEST || desiredPaths.has(relative)) continue
-      const prunable = ['.codex/agents/', '.opencode/agents/', '.claude/agents/', '.claude/rules/', '.sdw/agents/', ...SKILL_DIRS.map((directory) => `${directory}/`)]
-      if (!prunable.some((prefix) => relative.startsWith(prefix))) continue
-      const target = path.join(targetRoot, relative)
-      if (!fs.existsSync(target)) continue
-      const current = fs.readFileSync(target)
-      if (sha256(current) !== manifest.files[relative]) fail('OWNERSHIP_CONFLICT', `${relative}: locally modified obsolete file; preserve it and remove it manually`)
-      plans.push({ type: 'remove', relative })
-    }
+  // Recorded files this run no longer ships. One already gone may still have
+  // left its skill folder behind, if a run stopped between the two removals.
+  const vanished = []
+  // A path an unfinished run only planned is listed too: a file there that SDW
+  // cannot show it wrote is refused, never removed.
+  const planned = Object.entries(pending?.planned ?? {}).filter(([, entry]) => !entry.block).map(([relative]) => relative)
+  for (const relative of new Set([...ownedFiles(records), ...planned])) {
+    if (relative === MANIFEST || desiredPaths.has(relative)) continue
+    const prunable = ['.codex/agents/', '.opencode/agents/', '.claude/agents/', '.claude/rules/', '.sdw/agents/', ...SKILL_DIRS.map((directory) => `${directory}/`)]
+    if (!prunable.some((prefix) => relative.startsWith(prefix))) continue
+    const target = path.join(targetRoot, relative)
+    if (!fs.existsSync(target)) { vanished.push(relative); continue }
+    const current = fs.readFileSync(target)
+    const owned = ownedHashes(records, 'files', relative)
+    if (!owned.includes(sha256(current))) fail('OWNERSHIP_CONFLICT', `${relative}: ${owned.length ? 'locally modified obsolete file' : 'obsolete destination is not owned by SDW'}; preserve it and remove it manually`)
+    plans.push({ type: 'remove', relative })
   }
 
   const files = {}
@@ -580,27 +718,42 @@ const main = async (values) => {
   let currentManifest = null
   try { currentManifest = fs.readFileSync(manifestTarget) } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${MANIFEST}: cannot read destination: ${error.message}`) }
   const manifestBuffer = Buffer.from(manifestContent)
-  plans.push({
-    type: currentManifest ? (Buffer.compare(currentManifest, manifestBuffer) === 0 ? 'unchanged' : 'update') : 'create',
-    relative: MANIFEST,
-    content: manifestBuffer,
-    hash: sha256(manifestBuffer),
-  })
   if (!manifest) {
     // Fresh install only: seed one unconfigured notice when the user-owned
-    // directory is absent. Never follow a symlinked path or touch an existing
-    // directory, and keep the notice out of the manifest.
+    // directory is absent, or still empty after a run that planned the notice.
+    // Never follow a symlinked path or touch a directory with anything in it,
+    // and keep the notice out of the manifest.
     let blocked = false
     let walk = targetRoot
     for (const part of ['.sdw', 'project-context']) {
       walk = path.join(walk, part)
       const stat = lstatOrNull(walk)
       if (stat?.isSymbolicLink()) blocked = true
-      if (part === 'project-context' && stat) blocked = true
+      if (part === 'project-context' && stat) blocked ||= !(pending?.notice && stat.isDirectory() && fs.readdirSync(walk).every((name) => staged.has(`.sdw/project-context/${name}`)))
     }
-    if (!blocked) plans.push({ type: 'create', relative: CONTEXT_README, content: Buffer.from(CONTEXT_README_CONTENT), seed: true })
+    if (!blocked) plans.push({ type: 'create', relative: CONTEXT_README, content: Buffer.from(CONTEXT_README_CONTENT), hash: sha256(CONTEXT_README_CONTENT), seed: true })
   }
-  applyPlans(plans, targetRoot, values.dryRun)
+  plans.push({
+    type: currentManifest ? (Buffer.compare(currentManifest, manifestBuffer) === 0 ? 'unchanged' : 'update') : 'create',
+    relative: MANIFEST,
+    content: manifestBuffer,
+    hash: sha256(manifestBuffer),
+  })
+  // Every check has passed. A record is needed to write anything, and to discard
+  // a listed leftover outside .sdw/ without losing track of it.
+  const changes = plans.some((plan) => plan.type !== 'unchanged')
+  const recording = changes || stale.some((relative) => path.posix.dirname(relative) !== path.posix.dirname(PENDING))
+  const pendingTarget = path.join(targetRoot, PENDING)
+  if (!values.dryRun && recording) {
+    const writes = plans.filter((plan) => ['create', 'update'].includes(plan.type) && !plan.exclude)
+    stageRun(targetRoot, writes, { written: records.written, stale, notice: plans.some((plan) => plan.seed) })
+  }
+  applyPlans(plans, targetRoot, values.dryRun, vanished)
+  if (!values.dryRun) {
+    // The record goes before any leftover it does not need to account for.
+    if (lstatOrNull(pendingTarget)) fs.unlinkSync(pendingTarget)
+    discardStaged(targetRoot, [])
+  }
   process.stdout.write(`${values.dryRun ? 'Dry run complete' : `${values.command} complete`} for tools: ${tools.join(',')}\n`)
   if (values.dryRun && patterns.length) process.stdout.write(`Would exclude:\n${patterns.map((pattern) => `  ${pattern}`).join('\n')}\n`)
   if (exclusion?.unknown) process.stdout.write(`Warning: could not determine the number of worktrees (git worktree list failed), so ${EXCLUDE_LABEL} is treated as shared: the block only widens and cannot be removed here.\n`)

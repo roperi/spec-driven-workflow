@@ -85,6 +85,33 @@ bash update.sh
 Updates preserve the selected tools from `.sdw/install.json` and refuse locally
 modified owned files. Read [reference.md](reference.md) for artifact commands.
 
+If `install.sh` or `update.sh` stops partway (a failed write, a full disk, a
+killed process), fix the cause and run the same command again. While it writes,
+the installer keeps `.sdw/install.pending.json` and prepares each new file beside
+its destination as `.sdw-staged-<32 hex characters>`, then renames it into
+place, so the rerun can tell what was really written. A stopped run can leave the
+record and these temporary files (Git may show them) until a rerun succeeds. Do
+not edit, move or delete them in between, including with `git clean`. Without the
+record the rerun treats the files already written as yours and stops; with
+prepared files deleted it treats a file with exactly the planned content as
+written by SDW.
+
+The rerun still refuses modified files, and your own files at a destination the
+installer had not yet written, even if their content matches. Known exceptions:
+
+- if a temporary name (128 random bits) collides with an existing file and the
+  run is killed, or cannot update its record, right after that failure, the
+  rerun can delete that file;
+- if you create an empty `.sdw/project-context` folder between a stopped fresh
+  install and its rerun, it can receive the project-context notice;
+- an empty folder made by a stopped run can remain if the version you rerun with
+  no longer ships anything in it.
+
+A file named like a temporary file directly in `.sdw/` is treated as the
+installer's own and removed. This recovery does not cover a repository already
+stuck from a failure before the record existed, power loss, or two installers
+running at once; a rerun with different options is not promised to finish.
+
 ## Coordinator skill
 
 `install.sh` and `update.sh` accept `--skills coordinator`, which installs the
