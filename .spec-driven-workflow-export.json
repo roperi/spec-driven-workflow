@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "dd8a2d2a1009ede8f3f0e15c04cf8e37654fa22ce7892fd17fe2ee8ffeb42e98",
+  "export_tree_sha256": "06a65088880f3b585fc17c29183827525803a4161b044f60ab9081848dd5c58f",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "4db8f37835e50ff4e9f03c9654ddf0f3780fe09c16cbdf1e774a510d5e6406ae"
+      "sha256": "4017a3ed9f3e7de593d63edc0fd9d9a3921d99a9fd247a20c4247af15ce973c0"
     },
     {
       "mode": "0644",
@@ -94,7 +94,7 @@
     {
       "mode": "0664",
       "path": "docs/quickstart.md",
-      "sha256": "12699ece4ee3e64017c824fd14fa850f1fc09a5d0e0d2d572ac16c45cd9e581d"
+      "sha256": "cf60f2b572c60ef7b9f83224027b77904d131f711ad93f8c122750f3cbfe8378"
     },
     {
       "mode": "0664",
@@ -109,7 +109,7 @@
     {
       "mode": "0755",
       "path": "install.sh",
-      "sha256": "1a75c6dc33fed3ae33b8150c3d59314266adbbf5144225423d5b3077c99e824d"
+      "sha256": "5e5afec9f06004d8fea28f2d23a89d4652d05b7df142886029b239d5334a91ad"
     },
     {
       "mode": "0644",
@@ -119,7 +119,7 @@
     {
       "mode": "0775",
       "path": "runtime/installer.mjs",
-      "sha256": "e67151e72b39361ff31a13fa16bd55aa22a2faff239c63dbcc7d7a88ac7aa948"
+      "sha256": "118ea1c2fe83bb367c88bdf9ee8bde396bf35174b04ae0280990a20629940102"
     },
     {
       "mode": "0644",
@@ -214,7 +214,7 @@
     {
       "mode": "0755",
       "path": "update.sh",
-      "sha256": "64eae717ac89d676cac59ecd580de3bf40ee6993936d026fb7bb3d032577c1b5"
+      "sha256": "d02e6804776098957f97430a1b751281a722b5ca868204c283bd8298d104e5ee"
     }
   ],
   "manifest_path": ".spec-driven-workflow-export.json",

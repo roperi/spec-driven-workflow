@@ -5,6 +5,21 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: `install.sh` and `update.sh` work without a local copy of SDW,
+  including the `curl ... | bash` command in the README.
+
+- **FIX**: If `install.sh` or `update.sh` stops partway (a failed write, a full
+  disk, a killed process), running the same command again now finishes the job.
+  Until a run succeeds the installer keeps `.sdw/install.pending.json` and
+  temporary `.sdw-staged-*` files beside the files being written; leave them in
+  place. Modified files, and your own files where nothing had been written yet,
+  are still refused. A repository already stuck from an earlier failure is not
+  rescued. Known limits: a kill or failed write right after a temporary-name
+  collision can let the rerun delete the colliding file; an empty
+  `.sdw/project-context` folder you create before the rerun can receive the
+  notice; an empty folder from the stopped run can remain if the newer version
+  no longer ships anything in it.
+
 - **NEW**: `install.sh` and `update.sh` accept `--skills coordinator` to install
   an optional skill that coordinates a work item across an implementing and a
   reviewing agent. It is never installed without the flag; `update.sh` keeps the
