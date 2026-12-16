@@ -19,7 +19,7 @@ for required in git node bash; do
   command -v "$required" >/dev/null 2>&1 || fail "missing required command: $required"
 done
 
-for relative in README.md CHANGELOG.md AGENTS.md LICENSE install.sh update.sh runtime/agents.mjs runtime/sdw.mjs runtime/installer.mjs runtime/render.mjs docs/README.md docs/quickstart.md agents/sdw.workflow.md agents/shared/workflow.md templates/tasks.md; do
+for relative in README.md CHANGELOG.md AGENTS.md LICENSE install.sh update.sh runtime/agents.mjs runtime/sdw.mjs runtime/installer.mjs runtime/render.mjs docs/README.md docs/quickstart.md agents/sdw.workflow.md agents/shared/workflow.md skills/sdw-coordinator/SKILL.md skills/sdw-coordinator/references/installed.md skills/sdw-coordinator/references/harnesses.md templates/tasks.md; do
   [[ -f "${REPO_ROOT}/${relative}" ]] || fail "missing public path: ${relative}"
 done
 
@@ -31,12 +31,12 @@ printf 'consumer instructions\n' >"${SANDBOX_ROOT}/AGENTS.md"
 
 (
   cd "$SANDBOX_ROOT"
-  SPEC_DRIVEN_WORKFLOW_SOURCE_DIR="$REPO_ROOT" bash "${REPO_ROOT}/install.sh" --tools codex,opencode,claude
+  SPEC_DRIVEN_WORKFLOW_SOURCE_DIR="$REPO_ROOT" bash "${REPO_ROOT}/install.sh" --tools codex,opencode,claude --skills coordinator
   SPEC_DRIVEN_WORKFLOW_SOURCE_DIR="$REPO_ROOT" bash "${REPO_ROOT}/update.sh" --dry-run
   SPEC_DRIVEN_WORKFLOW_SOURCE_DIR="$REPO_ROOT" bash "${REPO_ROOT}/update.sh"
 )
 
-for relative in .sdw/sdw.mjs .sdw/installer.mjs .sdw/install.json .sdw/agents/sdw.workflow.md .sdw/agents/shared/workflow.md .sdw/templates/tasks.md .sdw/docs/integrations.md .codex/agents/sdw.workflow.toml .opencode/agents/sdw.workflow.md .claude/agents/sdw.workflow.md .claude/rules/sdw.md; do
+for relative in .sdw/sdw.mjs .sdw/installer.mjs .sdw/install.json .sdw/agents/sdw.workflow.md .sdw/agents/shared/workflow.md .sdw/templates/tasks.md .sdw/docs/integrations.md .codex/agents/sdw.workflow.toml .opencode/agents/sdw.workflow.md .claude/agents/sdw.workflow.md .claude/rules/sdw.md .agents/skills/sdw-coordinator/SKILL.md .claude/skills/sdw-coordinator/SKILL.md; do
   [[ -f "${SANDBOX_ROOT}/${relative}" ]] || fail "missing installed path: ${relative}"
 done
 grep -q '\.sdw/agents/sdw\.workflow\.md' "${SANDBOX_ROOT}/.claude/rules/sdw.md" || fail 'Claude discovery rule does not route to sdw.workflow'

@@ -15,6 +15,13 @@ const CANONICAL_AGENTS = AGENT_FILES
 const TEMPLATES = ['assess.md', 'scope.md', 'spec.md', 'plan.md', 'tasks.md', 'validation.md', 'retrospect.md', 'next.md', 'review.md', 'work.md', 'constitution.md', 'technical-context.md']
 const DOCS = ['integrations.md']
 const TOOLS = new Set(['codex', 'opencode', 'claude'])
+// The opt-in coordinator skill (--skills). Codex and OpenCode get the shared
+// folder and Claude Code its own; both hold real copies of the same files.
+const SKILLS = new Set(['coordinator'])
+const SKILL_FILES = ['SKILL.md', 'references/installed.md', 'references/harnesses.md']
+const SHARED_SKILL_DIR = '.agents/skills/sdw-coordinator'
+const CLAUDE_SKILL_DIR = '.claude/skills/sdw-coordinator'
+const SKILL_DIRS = [SHARED_SKILL_DIR, CLAUDE_SKILL_DIR]
 const BEGIN = '<!-- BEGIN SPEC-DRIVEN-WORKFLOW MANAGED BLOCK -->'
 const END = '<!-- END SPEC-DRIVEN-WORKFLOW MANAGED BLOCK -->'
 const CONTEXT_README = '.sdw/project-context/README.md'
@@ -44,9 +51,9 @@ const EXCLUDE_BEGIN = '# BEGIN SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK (managed by sd
 const EXCLUDE_END = '# END SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK'
 const EXCLUDE_LABEL = '.git/info/exclude'
 const MACHINERY_EXCLUDES = ['/.sdw/sdw.mjs', '/.sdw/agents.mjs', '/.sdw/render.mjs', '/.sdw/installer.mjs', '/.sdw/agents/', '/.sdw/templates/', '/.sdw/docs/']
-const LOCAL_ONLY_EXCLUDES = ['/.sdw/', '/.agents/skills/sdw-coordinator', '/.claude/skills/sdw-coordinator']
+const LOCAL_ONLY_EXCLUDES = ['/.sdw/', ...SKILL_DIRS.map((directory) => `/${directory}`)]
 const LOCAL_ONLY_WARNING = `Warning: local-only mode. SDW records (.sdw/work/ and .sdw/project-context/) now live only on this machine: they are excluded from Git, so you must back up that data yourself. A fresh clone has neither the exclusion nor SDW.`
-const USAGE = 'Usage: installer.mjs install|update [--tools codex,opencode,claude] [--dry-run] [--mode tracked|records-only|local-only] [--source-dir DIR]'
+const USAGE = 'Usage: installer.mjs install|update [--tools codex,opencode,claude] [--skills coordinator|none] [--dry-run] [--mode tracked|records-only|local-only] [--source-dir DIR]'
 
 class InstallerError extends Error {
   constructor(code, message) {
@@ -98,6 +105,9 @@ const parseArgs = (args) => {
     else if (arg === '--tools') {
       if (!args[index + 1]) fail('USAGE', '--tools requires a comma-separated tool list')
       values.tools = args[++index]
+    } else if (arg === '--skills') {
+      if (!args[index + 1]) fail('USAGE', '--skills requires coordinator, or none on update')
+      values.skills = args[++index]
     } else if (arg === '--source-dir') {
       if (!args[index + 1]) fail('USAGE', '--source-dir requires a directory')
       values.sourceDir = args[++index]
@@ -129,6 +139,57 @@ const selectedTools = (raw, manifest, command) => {
   return tools
 }
 
+// absent from the manifest means no skills; `none` exists only to clear it.
+const selectedSkills = (raw, manifest, command) => {
+  const recorded = manifest?.selected_skills ?? []
+  if (!Array.isArray(recorded) || recorded.some((skill) => !SKILLS.has(skill))) fail('MANIFEST_INVALID', `${MANIFEST}: unknown selected_skills; repair or remove this installation manifest before retrying`)
+  if (raw === undefined) return recorded
+  if (command === 'update' && raw === 'none') return []
+  const skills = [...new Set(raw.split(',').map((item) => item.trim()).filter(Boolean))]
+  if (!skills.length || skills.some((skill) => !SKILLS.has(skill))) fail('SKILLS_INVALID', `--skills accepts coordinator${command === 'update' ? ' or none' : ''}; received ${raw}`)
+  return skills
+}
+
+// Skill folders SDW may not write into: a symlink, or anything present that the
+// manifest does not own. An empty folder holds nothing to preserve.
+const skillObstacles = (targetRoot, owned) => SKILL_DIRS.flatMap((directory) => {
+  const target = path.join(targetRoot, directory)
+  const stat = lstatOrNull(target)
+  if (!stat) return []
+  if (stat.isSymbolicLink()) return [{ directory, kind: 'symlink' }]
+  if (owned.some((file) => file.startsWith(`${directory}/`))) return []
+  if (stat.isDirectory() && !fs.readdirSync(target).length) return []
+  return [{ directory, kind: stat.isDirectory() ? 'folder' : 'file' }]
+})
+
+// Only a link that resolves to the shared folder belongs to the old hand copy.
+const linksToSharedSkill = (targetRoot) => {
+  const link = path.join(targetRoot, CLAUDE_SKILL_DIR)
+  return path.resolve(path.dirname(link), fs.readlinkSync(link)) === path.join(targetRoot, SHARED_SKILL_DIR)
+}
+
+// Names what blocks this request, plus the old hand copy's link to it. SDW
+// cannot verify what a folder or file holds, so the user is told to move it
+// aside, never to delete it; only the old link is simply removed.
+const failHandCopy = (targetRoot, obstacles, destinations) => {
+  const blocking = obstacles.filter((obstacle) => destinations.includes(obstacle.directory))
+  if (!blocking.length) return
+  const named = obstacles.filter((obstacle) => blocking.includes(obstacle) || (
+    obstacle.directory === CLAUDE_SKILL_DIR && obstacle.kind === 'symlink' &&
+    blocking.some((other) => other.directory === SHARED_SKILL_DIR) && linksToSharedSkill(targetRoot)
+  ))
+  const isOldLink = (obstacle) => obstacle.directory === CLAUDE_SKILL_DIR && obstacle.kind === 'symlink' && linksToSharedSkill(targetRoot)
+  const phrase = (obstacles) => obstacles.map((obstacle) => `the ${obstacle.kind} ${obstacle.directory}`).join(' and ')
+  const moved = named.filter((obstacle) => !isOldLink(obstacle))
+  const removed = named.filter(isOldLink)
+  const steps = [
+    ...(moved.length ? [`move ${phrase(moved)} out of the skills folders and keep ${moved.length > 1 ? 'them' : 'it'}`] : []),
+    ...(removed.length ? [`remove ${phrase(removed)}`] : []),
+  ].join(', ')
+  const afterwards = moved.length ? ' Delete what you moved only after checking that it is your old hand copy with nothing to keep.' : ''
+  fail('OWNERSHIP_CONFLICT', `${blocking[0].directory}: not owned by SDW; it looks like a hand copy of the coordinator skill. To continue, ${steps}, then rerun.${afterwards}`)
+}
+
 const validateManifestPaths = (targetRoot, parsed) => {
   const managedPaths = [...Object.keys(parsed.files), ...Object.keys(parsed.blocks ?? {})]
   for (const relative of managedPaths) {
@@ -143,9 +204,12 @@ const validateManifestPaths = (targetRoot, parsed) => {
       fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' escapes the target repository`)
     }
     let current = targetRoot
-    for (const segment of segments) {
+    for (const [index, segment] of segments.entries()) {
       current = path.join(current, segment)
-      if (lstatOrNull(current)?.isSymbolicLink()) fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' contains a symlink`)
+      if (!lstatOrNull(current)?.isSymbolicLink()) continue
+      const directory = segments.slice(0, index + 1).join('/')
+      if (SKILL_DIRS.includes(directory)) failHandCopy(targetRoot, skillObstacles(targetRoot, Object.keys(parsed.files)), [directory])
+      fail('MANIFEST_INVALID', `${MANIFEST}: managed path '${relative}' contains a symlink`)
     }
   }
 }
@@ -365,6 +429,16 @@ const atomicWrite = (target, content) => {
   }
 }
 
+// A removed skill file leaves no empty skill folder behind; rmdir refuses a
+// folder that still holds anything.
+const removeEmptySkillFolders = (targetRoot, relative) => {
+  const directory = SKILL_DIRS.find((candidate) => relative.startsWith(`${candidate}/`))
+  if (!directory) return
+  for (let current = path.posix.dirname(relative); current.length >= directory.length; current = path.posix.dirname(current)) {
+    try { fs.rmdirSync(path.join(targetRoot, current)) } catch (error) { if (error.code === 'ENOTEMPTY' || error.code === 'ENOENT') continue; throw error }
+  }
+}
+
 const applyPlans = (plans, targetRoot, dryRun) => {
   for (const plan of plans) {
     if (plan.type === 'unchanged') {
@@ -373,8 +447,10 @@ const applyPlans = (plans, targetRoot, dryRun) => {
     }
     process.stdout.write(`${dryRun ? 'Would ' : ''}${plan.type} ${plan.relative}\n`)
     if (!dryRun) {
-      if (plan.type === 'remove') fs.unlinkSync(path.join(targetRoot, plan.relative))
-      else atomicWrite(plan.target ?? path.join(targetRoot, plan.relative), plan.content)
+      if (plan.type === 'remove') {
+        fs.unlinkSync(path.join(targetRoot, plan.relative))
+        removeEmptySkillFolders(targetRoot, plan.relative)
+      } else atomicWrite(plan.target ?? path.join(targetRoot, plan.relative), plan.content)
     }
   }
 }
@@ -385,6 +461,7 @@ const main = async (values) => {
   const manifest = readManifest(targetRoot)
   const tools = selectedTools(values.tools, manifest, values.command)
   const mode = modeOf(values, manifest)
+  const skills = selectedSkills(values.skills, manifest, values.command)
   const source = await loadSource(values)
   if (!source.remote && path.resolve(source.root) === path.resolve(targetRoot) && isSourceRepository(source.root)) fail('SOURCE_REPOSITORY_TARGET', 'source and target are the same Spec Driven Workflow source repository')
   const readFile = (relative) => readSourceFile(source, relative)
@@ -442,6 +519,21 @@ const main = async (values) => {
     // that the managed-block path adds for AGENTS.md.
     prepareFile(plans, targetRoot, destination, `${bootstrapBlock()}\n`, manifest)
   }
+  if (skills.includes('coordinator')) {
+    const directories = [
+      ...(tools.some((tool) => tool === 'codex' || tool === 'opencode') ? [SHARED_SKILL_DIR] : []),
+      ...(tools.includes('claude') ? [CLAUDE_SKILL_DIR] : []),
+    ]
+    failHandCopy(targetRoot, skillObstacles(targetRoot, Object.keys(manifest?.files ?? {})), directories)
+    for (const file of SKILL_FILES) {
+      const content = await readFile(`skills/sdw-coordinator/${file}`)
+      for (const directory of directories) {
+        const destination = `${directory}/${file}`
+        desiredPaths.add(destination)
+        prepareFile(plans, targetRoot, destination, content, manifest)
+      }
+    }
+  }
   // local-only never edits AGENTS.md: an existing block stays (and its recorded
   // hash is kept so a later switch back still recognizes it).
   const keptAgentsHash = mode === 'local-only' ? manifest?.blocks?.['AGENTS.md'] : undefined
@@ -457,7 +549,7 @@ const main = async (values) => {
   if (manifest) {
     for (const relative of Object.keys(manifest.files)) {
       if (relative === MANIFEST || desiredPaths.has(relative)) continue
-      const prunable = ['.codex/agents/', '.opencode/agents/', '.claude/agents/', '.claude/rules/', '.sdw/agents/']
+      const prunable = ['.codex/agents/', '.opencode/agents/', '.claude/agents/', '.claude/rules/', '.sdw/agents/', ...SKILL_DIRS.map((directory) => `${directory}/`)]
       if (!prunable.some((prefix) => relative.startsWith(prefix))) continue
       const target = path.join(targetRoot, relative)
       if (!fs.existsSync(target)) continue
@@ -477,6 +569,7 @@ const main = async (values) => {
     installed_at: manifest?.installed_at ?? new Date().toISOString(),
     source: { identity: source.identity, revision: source.remote ? null : gitRevision(source.root) },
     selected_tools: tools,
+    ...(skills.length ? { selected_skills: skills } : {}),
     ...(mode === 'tracked' ? {} : { mode }),
     files,
     blocks,

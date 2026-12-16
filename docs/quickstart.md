@@ -85,6 +85,60 @@ bash update.sh
 Updates preserve the selected tools from `.sdw/install.json` and refuse locally
 modified owned files. Read [reference.md](reference.md) for artifact commands.
 
+## Coordinator skill
+
+`install.sh` and `update.sh` accept `--skills coordinator`, which installs the
+optional `sdw-coordinator` skill for the selected tools. Without it, no skill
+file is written. See [integrations.md](integrations.md) for where each tool's
+copy is written and what has been observed about discovery.
+
+```bash
+bash update.sh --skills coordinator
+```
+
+The selection is recorded in `.sdw/install.json`. `update.sh` keeps it, and so
+does a repeated `install.sh` without `--skills`. `bash update.sh --skills none`
+removes it, and dropping a tool removes that tool's copy. Only unmodified files
+the installer owns are replaced or removed; an edited one stops the run.
+
+### Moving from a copy made by hand
+
+If you copied the skill into the repository yourself, asking for it stops with
+`OWNERSHIP_CONFLICT` and writes nothing, because the installer does not own
+those files.
+
+The message names the paths that block your request. Move what is there aside
+rather than deleting it: the installer cannot tell what it holds.
+
+1. Check what each path holds:
+
+   ```bash
+   ls -ld .agents/skills/sdw-coordinator .claude/skills/sdw-coordinator
+   ```
+
+2. If `.claude/skills/sdw-coordinator` is a symlink to the `.agents` folder,
+   remove the link (no trailing slash; only the link goes):
+
+   ```bash
+   rm .claude/skills/sdw-coordinator
+   ```
+
+3. Move every other blocking folder or file out of the skills folders. The
+   first command makes a new, empty folder next to the repository each time, so
+   nothing kept earlier is overwritten. Run these in one shell, and skip a `mv`
+   whose path the message does not name and that is not part of your old copy:
+
+   ```bash
+   kept=$(mktemp -d ../sdw-coordinator-kept.XXXXXX) && echo "$kept"
+   mv .agents/skills/sdw-coordinator "${kept:?}/agents"
+   mv .claude/skills/sdw-coordinator "${kept:?}/claude"
+   ```
+
+4. Run `bash update.sh --skills coordinator` (or `install.sh` with `--tools` and
+   `--skills coordinator` if SDW is not installed yet), then commit the result.
+5. Delete what you moved only after checking that it is your old hand copy with
+   nothing to keep.
+
 ## Install modes
 
 `install.sh` and `update.sh` accept `--mode tracked|records-only|local-only`.
@@ -99,7 +153,8 @@ two keep SDW files out of Git by writing one marked block into the clone's
   `install.json` records the source path, so a public repository uses
   `local-only`.
 - `local-only`: all of `.sdw/`, the generated tool files, and the coordinator
-  skill folders are excluded, and no `AGENTS.md` block is written. The install
+  skill folders (present only when installed with `--skills`) are excluded, and
+  no `AGENTS.md` block is written. The install
   warns that the records now live only on this machine.
 
 Limits to know before you choose:

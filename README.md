@@ -73,7 +73,9 @@ planning-only request leaves an explicit stop in `next.md`.
 
 SDW requires Node.js 18 or newer and an ordinary Git repository; the one-line
 installer also needs `curl` or `wget`. The `--tools` list selects which native
-projections to generate, so pass only the tools you use. The installer writes the
+projections to generate, so pass only the tools you use. Add
+`--skills coordinator` to also install the optional coordinator skill; see the
+[quick start](docs/quickstart.md). The installer writes the
 helper and canonical prompts under `.sdw/`, the selected native files, the
 managed `AGENTS.md` block, and Claude's `.claude/rules/sdw.md` discovery rule. It
 never creates or modifies `.sdw/work/` or `.sdw/project-context/`, and it does

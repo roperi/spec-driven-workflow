@@ -46,10 +46,10 @@ claim is substantively correct.
 The installer owns `.sdw/sdw.mjs`, `.sdw/installer.mjs`, `.sdw/render.mjs`,
 `.sdw/agents/`, `.sdw/templates/`, `.sdw/docs/`, selected native projections,
 the managed block in `AGENTS.md`, and the Claude `.claude/rules/sdw.md` discovery
-rule. `.sdw/work/` and `.sdw/project-context/` are user-owned. Git tracks useful
-Markdown artifacts and the small supporting files their records cite; keep raw
-or bulk output in an ignored location or an external archive and cite it by
-pointer.
+rule, and with `--skills coordinator` the coordinator skill folders. `.sdw/work/`
+and `.sdw/project-context/` are user-owned. Git tracks useful Markdown artifacts
+and the small supporting files their records cite; keep raw or bulk output in an
+ignored location or an external archive and cite it by pointer.
 
 ## Support
 
