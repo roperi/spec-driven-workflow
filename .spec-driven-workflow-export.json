@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "04050450a066844bba4a6858bf3996ecb56c324f6dfc16686db3377e182b9ab8",
+  "export_tree_sha256": "dd8a2d2a1009ede8f3f0e15c04cf8e37654fa22ce7892fd17fe2ee8ffeb42e98",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "3a67ee3a6a774022163fd79eb15fffc16ff2cbe2e4b22f8fe6148eadc659c30a"
+      "sha256": "4db8f37835e50ff4e9f03c9654ddf0f3780fe09c16cbdf1e774a510d5e6406ae"
     },
     {
       "mode": "0644",
@@ -29,7 +29,7 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "5fb8fcd22a303ab63c6af9a7d65698f83d68b0bcd14070f4da1e5a856c7c15f6"
+      "sha256": "7eb9aa464accc3791a052f6fbf9e6a6d33e9468e35e7ea486df2abb24175aaa9"
     },
     {
       "mode": "0664",
@@ -72,9 +72,9 @@
       "sha256": "f88678f9d51fdc761f6ecbc4a7349c9728254327b5fdae1b69f993d35cf51c77"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "docs/README.md",
-      "sha256": "ba01d41ba46c9a1d91a1199b148ce79592904392a188bb129c98dbd1485ec567"
+      "sha256": "7f7efe14676752a62c288f810332d36c0ca2e6e742636b14b59917f8304de47a"
     },
     {
       "mode": "0644",
@@ -87,14 +87,14 @@
       "sha256": "b38ad0f572ab929484818897eb7a6be12543ad2c88322a6f80f8554de4d65e69"
     },
     {
-      "mode": "0644",
+      "mode": "0664",
       "path": "docs/integrations.md",
-      "sha256": "1fec3134db6d57e01587b9435576719e558ff01a70a1d3a45fd84cbfd15ac81a"
+      "sha256": "04dd43aa12eaeb5f82d4c461be404f21892e06706fea5d4b6abe717accf617c5"
     },
     {
       "mode": "0664",
       "path": "docs/quickstart.md",
-      "sha256": "3e83f458e14787aa4944a7459fd25f8c6693f1503070c516e782689009fcbc77"
+      "sha256": "12699ece4ee3e64017c824fd14fa850f1fc09a5d0e0d2d572ac16c45cd9e581d"
     },
     {
       "mode": "0664",
@@ -119,7 +119,7 @@
     {
       "mode": "0775",
       "path": "runtime/installer.mjs",
-      "sha256": "e321d7c093d3a628e755f5e96b69bba4c70965bab4ced8a7353e9d906d7e9650"
+      "sha256": "e67151e72b39361ff31a13fa16bd55aa22a2faff239c63dbcc7d7a88ac7aa948"
     },
     {
       "mode": "0644",
@@ -134,7 +134,22 @@
     {
       "mode": "0755",
       "path": "scripts/public-smoke.sh",
-      "sha256": "e7b015a7b30359af831fe4edbd392427b8fc440938adeaec9684e69a5c0687e4"
+      "sha256": "24356249d1de10ca523c744e04609871fb8601b8caba580032f1ecae70df6a24"
+    },
+    {
+      "mode": "0664",
+      "path": "skills/sdw-coordinator/SKILL.md",
+      "sha256": "8d2dc7325e6ec82758ab5b32a7a81caf1ce8cf34d903d4c0e837befc44de0746"
+    },
+    {
+      "mode": "0664",
+      "path": "skills/sdw-coordinator/references/harnesses.md",
+      "sha256": "8239c306af53b92219741ebd68d7c5fff5d287379306e4d7773cca831bdf72a0"
+    },
+    {
+      "mode": "0664",
+      "path": "skills/sdw-coordinator/references/installed.md",
+      "sha256": "effed8f50d9cb2e59c3e4ae8273638e1c8f028f4f308a51e29283f8a57b422f7"
     },
     {
       "mode": "0644",

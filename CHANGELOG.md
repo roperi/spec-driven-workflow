@@ -5,6 +5,16 @@ file.
 
 ## [Unreleased]
 
+- **NEW**: `install.sh` and `update.sh` accept `--skills coordinator` to install
+  an optional skill that coordinates a work item across an implementing and a
+  reviewing agent. It is never installed without the flag; `update.sh` keeps the
+  choice and `--skills none` removes unmodified copies. If you copied this skill
+  into a repository by hand, the installer stops and names the paths in the way.
+  Move those folders or files aside and keep them until you have checked that
+  nothing in them is needed; an old symlink to the copy can simply be removed.
+  Then rerun. Claude Code was observed loading an
+  installer-written copy and Codex a hand-placed one; OpenCode was not observed.
+
 - **NEW**: Work records may opt into explicit implementer/reviewer harness,
   provider, and model identities with pre-approved role fallbacks and provider
   independence check. Resume reports owner-bound UTC availability windows;

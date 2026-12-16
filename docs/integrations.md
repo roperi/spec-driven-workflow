@@ -97,8 +97,26 @@ prompt. The [CLI reference](https://code.claude.com/docs/en/cli-reference)
 documents `-p`, `--agent`, and the system-prompt flags. The generated
 `.claude/agents/` files are also available to Claude Code's native delegation.
 
-SDW does not install Claude Code skills or slash commands. The agent surface is
-the integration; skills are a separate mechanism and remain out of scope.
+## Coordinator skill (opt-in)
+
+SDW ships one optional skill, `sdw-coordinator`: a procedure for one agent that
+plans with you and then delegates implementation and review to others. It is
+installed only when you ask with `--skills coordinator`. SDW installs no other
+skill and no slash command; the agent files above are the integration.
+
+The installer writes real copies to the folder listed for each selected tool.
+Whether a tool then discovers the skill is a separate claim. What was observed
+(2026-12-01 with the skill placed in a repository by hand, unless dated
+otherwise):
+
+| Tool | Copy installed at | Skill discovery |
+| --- | --- | --- |
+| Codex | `.agents/skills/sdw-coordinator/` | Observed (Codex CLI 0.172.0), one session: listed and loaded as a project skill |
+| Claude Code | `.claude/skills/sdw-coordinator/` | Observed (2.1.333), one session each: not listed with the skill only under `.agents/skills/`; listed and loaded through `.claude/skills/`, via a symlink. Observed (2.1.348, 2026-12-16), one session: the installer-written copy was listed and loaded |
+| OpenCode | `.agents/skills/sdw-coordinator/` | Not observed: the run failed with a provider authorization error before the model answered |
+
+With both groups of tools selected the same files appear in both folders. The
+quick start covers keeping, removing, and migrating a copy made by hand.
 
 ## Evidence boundary
 
