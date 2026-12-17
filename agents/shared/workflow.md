@@ -203,8 +203,11 @@ item before reading records or acting:
    is an explicit identity question for the user — never a guessed selection and
    never a wider archive search.
 
+For any helper result, stop on `ask` or `refuse`; present the reported questions
+or unmet conditions and do not continue the work.
+
 Once selected by shorthand discovery, run the read-only helper on that exact directory
-(`node .sdw/sdw.mjs resume .sdw/work/<work-id>`), then read the current handoff
+(`node .sdw/sdw.mjs resume .sdw/work/<work-id>`). On `recover`, read the current handoff
 and reconcile its identity and Git/worktree context before acting. The recorded
 `next_agent`, Agreement, Next action, Waiting on and Work context govern the
 saved responsibility and its stop and authority boundary; a plan or validate
@@ -517,7 +520,7 @@ visible state before trusting a `waiting` status. Run the read-only helper:
 node .sdw/sdw.mjs reconcile .sdw/work/<work-id>
 ```
 
-`resume` reports the same reconciliation. The result names the observed
+On `recover`, `resume` reports the same reconciliation. The result names the observed
 condition, the evidence source, and the next responsibility. It is read-only: it
 never mutates records, branches, remotes, or issues, and it never fetches.
 
@@ -875,8 +878,9 @@ If a named role is unavailable, use only its recorded fallback. If there is no
 approved fallback, stop and record the blocked stage and its owner. Under
 `next.md`'s `## Waiting on`, a UTC availability window uses exactly one
 `Availability owner: <owner>` and one `Availability until: YYYY-MM-DDTHH:mm:ssZ`
-line. `resume` reports remaining time or expiry; malformed or incomplete fields
-are explicit diagnostics. The blocked stage remains blocked before and after
+line. An active window yields `refuse` with the deadline and owner; an expired
+window yields `ask`. Malformed availability yields `refuse` with a diagnostic.
+The blocked stage remains blocked before and after
 expiry until its owner reconciles the handoff. Expiry is never authorization.
 
 `review.md` is the pre-publication artifact. It takes one section per published

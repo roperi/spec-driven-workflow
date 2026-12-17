@@ -648,7 +648,7 @@ const recordPosition = (record) => {
 // (`planning-only`, `parked`, `interrupted`, `superseded`, `abandoned`) bounds
 // the endpoint, so its required set stays the closure-activity set rather than
 // the full path. Compact records bypass this contract entirely.
-const completionContract = (workDir, record) => {
+const completionContract = (workDir, record, hasArtifact = (artifact) => artifactPresent(workDir, artifact)) => {
   const errors = []
   if (record.format !== 'normal') return errors
   if (record.closure !== 'full') return errors
@@ -656,7 +656,7 @@ const completionContract = (workDir, record) => {
   if (position < 0) return errors
   for (const [responsibility, artifact] of Object.entries(REQUIRED_ARTIFACT_RESPONSIBILITIES)) {
     if (position <= lifecycleIndex(responsibility)) continue
-    if (artifactPresent(workDir, artifact)) continue
+    if (hasArtifact(artifact)) continue
     if (record.status === 'complete') {
       errors.push(`next.md: status 'complete' requires ${artifact} (the ${responsibility} responsibility) or a recorded closure exception; add the artifact or set closure 'planning-only'`)
     } else {
@@ -690,7 +690,7 @@ const recordConsistency = (reports) => {
       errors.push(`next.md: status is '${record.status}' but Waiting on claims nothing is pending; ${guidance}`)
     }
   }
-  errors.push(...completionContract(nextReport.workDir, record))
+  errors.push(...completionContract(nextReport.workDir, record, nextReport.branchOnly ? (name) => reports.some((report) => report.artifact === name) : undefined))
   return errors
 }
 
@@ -1520,6 +1520,10 @@ const taskProgress = (content) => {
 
 const inspectArtifact = (workDir, artifact) => {
   const { content, error } = readWorkFile(workDir, artifact)
+  return inspectArtifactContent(workDir, artifact, content, error)
+}
+
+const inspectArtifactContent = (workDir, artifact, content, error = null) => {
   const errors = []
   if (error) {
     errors.push(`${artifact}: ${error}; create or repair this file`)
@@ -2205,7 +2209,7 @@ const committedIgnore = (workDir) => {
   return true
 }
 
-const durabilityAssessment = (workDir, record) => {
+const durabilityAssessment = (workDir, record, itemRelative = null, recordBytes = null) => {
   if (gitProbe(workDir, ['rev-parse', '--show-toplevel']) === null) {
     return {
       state: 'unknown',
@@ -2218,7 +2222,7 @@ const durabilityAssessment = (workDir, record) => {
     }
   }
   const root = gitProbe(workDir, ['rev-parse', '--show-toplevel'])
-  const relative = path.relative(root, workDir).split(path.sep).join('/')
+  const relative = itemRelative ?? path.relative(root, workDir).split(path.sep).join('/')
   const declared = typeof record?.durability === 'string' && record.durability.trim() !== ''
   const tracked = (gitProbe(workDir, ['ls-files', '--', '.']) ?? '').trim()
   const ignored = committedIgnore(workDir)
@@ -2252,7 +2256,7 @@ const durabilityAssessment = (workDir, record) => {
         // Path presence is not enough: an earlier copy of next.md on the default
         // branch would otherwise vouch for a branch deleted without merging. The
         // default branch must hold exactly the record being assessed.
-        const localBlob = gitProbe(workDir, ['hash-object', '--', path.join(workDir, 'next.md')])
+        const localBlob = recordBytes === null ? gitProbe(workDir, ['hash-object', '--', path.join(workDir, 'next.md')]) : gitProbeInput(workDir, ['hash-object', '--stdin'], recordBytes)
         const refHolds = (ref) => gitExit(workDir, ['cat-file', '-e', '--end-of-options', `${ref}:${itemPath}`]) === 0
         const containingRef = defaultRefs.find((ref) => (
           refHolds(ref) && localBlob !== null
@@ -2685,7 +2689,7 @@ const exactItemResolution = (value) => {
   const relative = path.relative(checkoutRoot, requested)
   if (!/^\.sdw\/work\/[^/]+$/u.test(relative)) return null
   const listing = gitProbeRaw(checkoutRoot, ['worktree', 'list', '--porcelain', '-z'])
-  if (listing === null) return { report: 'Identity question: registered worktrees could not be inspected; resolve the identity before continuing.' }
+  if (listing === null) return { question: 'Identity question: registered worktrees could not be inspected; resolve the identity before continuing.' }
   const candidates = []
   const represented = new Set()
   const snapshot = (read) => {
@@ -2728,7 +2732,7 @@ const exactItemResolution = (value) => {
       last: gitProbe(location, ['log', '-1', '--format=%H', 'HEAD', '--', `:(literal)${relative}/next.md`]) || 'unavailable' })
   }
   const branches = gitProbe(checkoutRoot, ['for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/'])
-  if (branches === null) return { report: 'Identity question: local branches could not be inspected; resolve the identity before continuing.' }
+  if (branches === null) return { question: 'Identity question: local branches could not be inspected; resolve the identity before continuing.' }
   for (const line of branches.split('\n').filter(Boolean)) {
     const [ref, head] = line.split(' ')
     if (represented.has(ref)) continue
@@ -2755,19 +2759,143 @@ const exactItemResolution = (value) => {
       last: gitProbe(checkoutRoot, ['log', '-1', '--format=%H', head, '--', `:(literal)${relative}/next.md`]) || 'unavailable' })
   }
   if (!candidates.length) return null
-  const descriptions = candidates.map((candidate) => `- branch ${candidate.branch}; worktree ${candidate.location ?? 'not checked out'}; HEAD ${candidate.head}; dirty count ${candidate.dirty}; status ${candidate.record?.status ?? 'unavailable'}; next_agent ${candidate.record?.nextAgent ?? 'unavailable'}; last next.md commit ${candidate.last}`)
+  const descriptions = candidates.sort((a, b) => a.branch.localeCompare(b.branch) || (a.location ?? '').localeCompare(b.location ?? '')).map((candidate) => `- branch ${candidate.branch}; worktree ${candidate.location ?? 'not checked out'}; HEAD ${candidate.head}; dirty count ${candidate.dirty}; status ${candidate.record?.status ?? 'unavailable'}; next_agent ${candidate.record?.nextAgent ?? 'unavailable'}; last next.md commit ${candidate.last}`)
   const equal = candidates.every((candidate) => candidate.safe && candidate.signature === candidates[0].signature)
-  if (!equal) return { report: ['Identity question: copies differ or cannot be compared. Which work item copy should govern? Resolve the disagreement before continuing.', ...descriptions].join('\n') }
+  if (!equal) return { question: 'Identity question: copies differ or cannot be compared. Which work item copy should govern? Resolve the disagreement before continuing.', descriptions }
   const selected = candidates.find((candidate) => candidate.item === requested)
     ?? candidates.filter((candidate) => candidate.item).sort((a, b) => a.item.localeCompare(b.item))[0]
   const note = [candidates.length > 1 ? 'Equivalent copies:' : 'Exact work-item candidate:', ...descriptions].join('\n')
-  if (!selected) return { report: `${note}\nWork item is not checked out; select a checkout explicitly before resuming. No files were materialized.` }
-  return { workDir: selected.item, note }
+  if (!selected) return { question: 'Work item is not checked out; select a checkout explicitly before resuming. No files were materialized.', descriptions, branchRecords: JSON.parse(candidates[0].signature) }
+  return { workDir: selected.item, note, descriptions }
 }
 
 const resume = (value) => {
   const resolution = exactItemResolution(value)
-  if (resolution?.report) return resolution.report
+  let root = gitProbe(process.cwd(), ['rev-parse', '--show-toplevel'])
+  try {
+    let ancestor = path.dirname(path.resolve(value))
+    while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor)
+    rejectSymlinkComponents(ancestor)
+    root = gitProbe(ancestor, ['rev-parse', '--show-toplevel']) || root
+  } catch { /* Do not probe through unsafe paths. */ }
+  const relative = root && path.relative(root, path.resolve(value))
+  const stashes = root && relative && !relative.startsWith('..')
+    ? gitProbe(root, ['stash', 'list', '--format=%gd']) : ''
+  const touching = []
+  const stashFailures = []
+  if (stashes === null) stashFailures.push('stash list could not be inspected')
+  for (const stash of (stashes || '').split('\n').filter(Boolean)) {
+    const parents = gitProbe(root, ['rev-list', '--parents', '-n', '1', stash])?.split(' ') ?? []
+    if (parents.length < 3) { stashFailures.push(`stash ${stash} parents could not be inspected`); continue }
+    const results = parents.slice(1, 3).map((parent) => gitProbeRaw(root, ['diff', '--name-only', '-z', parent, stash, '--', `:(literal)${relative}`]))
+    if (parents[3]) results.push(gitProbeRaw(root, ['ls-tree', '-r', '--name-only', '-z', parents[3], '--', `:(literal)${relative}`]))
+    if (results.some((result) => result === null)) stashFailures.push(`stash ${stash} paths could not be inspected`)
+    const paths = [...new Set(results.filter((result) => result !== null).flatMap((result) => result.split('\0').filter(Boolean)))].sort()
+    if (paths.length) touching.push({ stash, paths })
+  }
+  const refused = []
+  const refusalActors = new Map()
+  const questions = []
+  const notes = []
+  const renameCandidates = []
+  let assessedRecord = null
+  let pathError = null
+  let selected = resolution?.workDir ?? path.resolve(value)
+  let present = false
+  try { resolveWorkDir(selected); present = true } catch (error) {
+    pathError = error
+    try { fs.lstatSync(selected); refused.push(`work directory unsafe: ${error.message}`) } catch { /* Absent item may be found in stash or renamed. */ }
+  }
+  if (!present && root && /^\.sdw\/work\/[^/]+$/u.test(relative ?? '')) {
+    const parent = path.join(root, '.sdw/work')
+    try {
+      for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === path.basename(selected)) continue
+        const other = path.join(parent, entry.name)
+        const probe = readWorkFile(other, 'next.md')
+        const record = !probe.error && parseNextRecord(probe.content, other).record
+        if (record?.workId === path.basename(selected)) {
+          questions.push(`directory ${other} records work_id ${path.basename(selected)}; which item should govern?`)
+          const itemRelative = path.relative(root, other)
+          const last = gitProbe(root, ['log', '-1', '--format=%H', 'HEAD', '--', `:(literal)${itemRelative}/next.md`]) || 'unavailable'
+          const dirty = gitProbeRaw(root, ['status', '--porcelain=v1', '-z', '-uall'])
+          renameCandidates.push(`- branch ${gitProbe(root, ['branch', '--show-current']) || 'unavailable'}; worktree ${root}; item ${other}; HEAD ${gitProbe(root, ['rev-parse', 'HEAD']) || 'unavailable'}; dirty count ${dirty === null ? 'unavailable' : porcelainEntries(dirty).length}; status ${record.status ?? 'unavailable'}; next_agent ${record.nextAgent ?? 'unavailable'}; last next.md commit ${last}`)
+        }
+      }
+    } catch { /* No readable work directory to search. */ }
+  }
+  const branchReports = resolution?.branchRecords?.filter(([, bytes]) => bytes !== null).map(([name, bytes]) => ({ ...inspectArtifactContent(selected, name, Buffer.from(bytes, 'base64').toString('utf8')), branchOnly: true }))
+  if (present || branchReports) {
+    const branchNext = branchReports?.find((report) => report.artifact === 'next.md')
+    const probe = branchReports ? (branchNext ? { content: branchNext.content, error: null } : { content: '', error: 'missing or unreadable' }) : readWorkFile(selected, 'next.md')
+    if (probe.error) refused.push(`next.md ${probe.error}`)
+    else {
+      refused.push(...(branchNext ?? inspectArtifact(selected, 'next.md')).errors)
+      const parsed = parseNextRecord(probe.content, selected)
+      for (const error of parsed.errors) {
+        if (error.includes('does not match the work directory name')) questions.push(error)
+        else {
+          refused.push(error)
+          if (/unknown frontmatter field|(?:record_format|status|next_agent) '.*' is not (?:one of|a canonical)/u.test(error)) refusalActors.set(error, 'work-item owner: update SDW or repair the record')
+        }
+      }
+      const record = parsed.record
+      assessedRecord = record
+      if (record?.status === 'abandoned') refused.push('status is abandoned')
+      const availability = availabilityAssessment(probe.content)
+      if (availability?.error) {
+        const reason = `next.md: invalid availability declaration: ${availability.error}`
+        const owners = [...probe.content.matchAll(/^Availability owner:[ \t]*([^\r\n]+?)[ \t]*$/gmu)]
+        refused.push(reason)
+        refusalActors.set(reason, (owners.length === 1 && owners[0][1].trim()) || 'work-item owner: repair the availability declaration')
+      }
+      if (availability && !availability.error) {
+        if (availability.expired) questions.push(`availability expired at ${availability.deadline}; reconcile with ${availability.owner}`)
+        else {
+          const reason = `availability active until ${availability.deadline}; waiting on ${availability.owner}`
+          refused.push(reason)
+          refusalActors.set(reason, availability.owner)
+        }
+      }
+      if (record?.status === 'waiting') notes.push(`Waiting on: ${waitingCondition(probe.content)}; condition is not shown to be met`)
+      if (record) {
+        const branchNextBytes = branchReports ? Buffer.from(resolution.branchRecords.find(([name]) => name === 'next.md')[1], 'base64') : null
+        const durability = branchReports ? durabilityAssessment(root, record, relative, branchNextBytes) : durabilityAssessment(selected, record)
+        questions.push(...durability.conditions.filter((condition) => condition.startsWith('the recorded ')))
+        notes.push(...durability.notes)
+        const checkpoint = branchReports ? { note: 'Git checkpoint: unknown (missing; older work items remain readable)', inconsistencies: [] } : gitCheckpointAssessment(selected)
+        if (checkpoint.inconsistencies.some((line) => line.includes('not a descendant')) || (checkpoint.note.startsWith('Git checkpoint: unknown') && !checkpoint.note.includes('missing; older work items') && !checkpoint.note.includes('Git unavailable at save'))) {
+          const reason = checkpoint.inconsistencies.find((line) => line.includes('not a descendant')) ?? checkpoint.note
+          if (record.status === 'complete') notes.push(reason); else questions.push(reason)
+        }
+        const reports = branchReports ?? Object.keys(ARTIFACTS).filter((name) => { try { return fs.lstatSync(artifactPath(selected, name)).isFile() } catch { return false } }).map((name) => inspectArtifact(selected, name))
+        questions.push(...recordConsistency(reports).filter((error) => !parsed.errors.includes(error)), ...taskConsistency(reports))
+      }
+    }
+  }
+  if (resolution?.question) questions.push(resolution.question)
+  questions.push(...stashFailures)
+  for (const { stash, paths } of touching) questions.push(`stash ${stash} changes ${paths.map((name) => JSON.stringify(name)).join(', ')}; nothing was applied or dropped; how should it be recovered?`)
+  questions.splice(0, questions.length, ...new Set(questions))
+  const candidateLines = [...(resolution?.descriptions ?? []), ...renameCandidates].sort()
+  if (refused.length) {
+    if (pathError && !resolution?.question && !resolution?.workDir) {
+      process.stderr.write(`sdw: ${pathError.code ?? 'ERROR'}: ${pathError.message}\n`)
+      process.exitCode = 1
+    }
+    return ['Resume outcome: refuse', ...refused.flatMap((reason) => [`Unmet: ${reason}`, `Who acts next: ${refusalActors.get(reason) ?? 'work-item owner: repair the record or decide how to proceed'}`]), ...questions.map((reason) => `Question: ${reason}`), ...candidateLines, ...notes.map((note) => `Note: ${note}`)].join('\n')
+  }
+  if (questions.length && !resolution?.workDir && !resolution?.question && !fs.existsSync(path.resolve(value))) {
+    try { resolveWorkDir(value) } catch (error) {
+      process.stderr.write(`sdw: ${error.code ?? 'ERROR'}: ${error.message}\n`)
+      process.exitCode = 1
+    }
+  }
+  if (questions.length) return ['Resume outcome: ask',
+    ...questions.map((line) => `Question: ${line}`),
+    ...candidateLines,
+    !candidateLines.length ? `- branch ${root ? gitProbe(root, ['branch', '--show-current']) || 'unavailable' : 'unavailable'}; worktree ${root || 'not checked out'}; HEAD ${root ? gitProbe(root, ['rev-parse', 'HEAD']) || 'unavailable' : 'unavailable'}; dirty count ${root ? porcelainEntries(gitProbeRaw(root, ['status', '--porcelain=v1', '-z', '-uall']) ?? '').length : 'unavailable'}; status ${assessedRecord?.status ?? 'unavailable'}; next_agent ${assessedRecord?.nextAgent ?? 'unavailable'}; last next.md commit ${root ? gitProbe(root, ['log', '-1', '--format=%H', 'HEAD', '--', `:(literal)${relative}/next.md`]) || 'unavailable' : 'unavailable'}` : null,
+    ...notes.map((note) => `Note: ${note}`)].filter(Boolean).join('\n')
   const workDir = resolveWorkDir(resolution?.workDir ?? value)
   const available = Object.keys(ARTIFACTS).filter((artifact) => {
     try { return fs.lstatSync(artifactPath(workDir, artifact)).isFile() } catch { return false }
@@ -2781,8 +2909,6 @@ const resume = (value) => {
   const compact = nextReport !== undefined && parseNextRecord(nextReport.content, workDir).record?.format === 'compact'
   const assurance = compact ? { errors: [], profile: null } : hardenedConsistency(workDir, 'resume', reports)
   inconsistencies.push(...assurance.errors)
-  const availability = nextReport ? availabilityAssessment(nextReport.content) : null
-  if (availability?.error) inconsistencies.push(`next.md: invalid availability declaration: ${availability.error}`)
   const resumePlan = reports.find((report) => report.artifact === 'plan.md')
   const resumeComplete = nextReport !== undefined && parseNextRecord(nextReport.content, workDir).record?.status === 'complete'
   // Closed work is not planned further, so a later-adopted constitution does not reopen it.
@@ -2825,15 +2951,14 @@ const resume = (value) => {
     : 'Tasks: no tasks.md record'
   const { lines: readsLines, diagnostics: readDiagnostics } = authorizedReads(workDir)
   return [
+    'Resume outcome: recover',
+    ...notes.map((note) => `Note: ${note}`),
     resolution?.note,
     gitContext(workDir),
     `Work directory: ${workDir}`,
     recordNote,
     promptNote,
     reconciliationNote,
-    ...(availability && !availability.error
-      ? [`Availability: blocked on ${availability.owner}; ${availability.expired ? `expired at ${availability.deadline}; reconcile with the owner` : `about ${Math.ceil(availability.remaining / 60000)} minute(s) remain until ${availability.deadline}`}; expiry does not authorize starting the stage.`]
-      : []),
     durabilityNote,
     checkpoint.note,
     `Artifacts: ${available.join(', ') || '(none)'}`,
@@ -2876,6 +3001,7 @@ const main = () => {
 try {
   main()
 } catch (error) {
+  if (process.argv[2] === 'resume') process.stdout.write(`Resume outcome: refuse\nUnmet: ${error.message}\nWho acts next: work-item owner: repair the path or decide how to proceed\n`)
   process.stderr.write(`sdw: ${error.code ?? 'ERROR'}: ${error.message}\n`)
   process.exitCode = 1
 }

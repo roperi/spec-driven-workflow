@@ -32,8 +32,9 @@ Every valid explicit save, including unchanged content, also refreshes generated
 HEAD and SHA-256 of NUL-delimited Git porcelain status after the artifact write.
 The sidecar excludes itself from status and has no timestamp; identical context
 preserves its bytes. It is metadata, outside authored artifacts and authorized
-reads. Resume reports branch, non-descendant HEAD and status-digest differences
-as inconsistencies; a descendant commit alone is expected, while its separate
+reads. Resume asks about a non-descendant or unavailable saved HEAD (a note for
+complete work); it reports branch and status-digest differences as
+inconsistencies. A descendant commit alone is expected, while its separate
 status change is still reported. Missing, invalid or unusable evidence is
 unknown, and unavailable Git never prevents saving. Invalid sidecar destinations
 are rejected before changing the artifact. Artifact and sidecar replacements are
@@ -99,8 +100,10 @@ context in `work.md`. The helper compares only those recorded
 declarations. It cannot verify what actually ran or infer approval. Older
 records without the marker keep their prior checks. When a role is unavailable,
 use only its recorded fallback or stop with its owner. A `next.md` waiting window
-uses `Availability owner` and a UTC `Availability until` timestamp. Resume
-reports the remaining time or expiry; expiry never authorizes the blocked stage.
+uses `Availability owner` and a UTC `Availability until` timestamp. An active
+window yields `refuse` with the deadline and owner; an expired window yields
+`ask`. Malformed availability yields `refuse` with a diagnostic. Expiry never
+authorizes the blocked stage.
 The exact grammar is in the [shared workflow instructions](../agents/shared/workflow.md).
 
 The retrospective is a **process retrospective**: `Outcome`, `What Worked`,
@@ -241,7 +244,7 @@ the [shared workflow instructions](../agents/shared/workflow.md).
 `reconcile WORK_DIR` is a read-only terminal-state check. It reports the
 reconciliation outcome (externally blocked, awaiting reconciliation, complete,
 abandoned, or external state unknown), the observed local Git condition, the
-evidence source, and the next responsibility; `resume` reports the same. It
+evidence source, and the next responsibility; on `recover`, `resume` reports the same. It
 never fetches, mutates records, branches, remotes, or issues. An ancestor of the
 local remote-default base is integrated. After negative ancestry, only an exact
 tip visible at a local remote-tracking ref is not-integrated; otherwise squash
@@ -493,6 +496,22 @@ decision to continue.
 
 ## Resuming a work item
 
+The first line is `Resume outcome: recover|ask|refuse`. `recover` reports
+continuity evidence and any notes; it does not establish authority or the truth
+of records. `ask` identifies questions and local candidates; `refuse` names
+unmet conditions and who acts next. Stop on `ask` or `refuse`: neither prints a
+next prompt or authorized read list. Refusal takes precedence over questions,
+which take precedence over recovery. Existing failure exit codes and stderr are
+preserved; an entirely stashed or renamed missing item can ask while retaining
+the existing failure exit. Resume does not fetch, write, or inspect archives or
+evidence trees to decide the outcome.
+
+The verdict uses local records and Git, including item-related stashes. It cannot
+see closed or retargeted pull requests, work on another machine, or live
+concurrent sessions. A well-formed false record can still recover. Rename
+detection cannot find an item if the author updated `work_id` with the folder.
+Agent obedience is by instruction only; older installed helpers have no verdict.
+
 To continue elsewhere, resolve the work item before reading records. An explicit
 direct `.sdw/work/<work-id>` path goes to `resume` immediately, even when absent
 in the current checkout. The helper probes only that item across registered
@@ -501,7 +520,8 @@ bytes (excluding generated metadata and evidence). Identical copies proceed
 with locations named; divergent or uncomparable copies stop with an identity
 question listing branch, worktree or not checked out, full HEAD, dirty count,
 status, next_agent and last commit touching next.md. Branch-only copies stop
-without materialization. If no copy exists the missing-directory error remains.
+without materialization. If no copy, stash or rename evidence exists, the
+missing-directory error remains.
 Other explicit paths retain their previous interpretation. Use the reported
 absolute Work directory for all subsequent reads/checks/saves, interpret its
 relative read set there, and situate edits in that checkout.

@@ -14,7 +14,7 @@ Run the read-only helper against the resolved work directory:
 node .sdw/sdw.mjs resume .sdw/work/<work-id>
 ```
 
-Stop on an identity question or branch-only diagnostic; neither authorizes
+Stop on `ask` or `refuse`; neither authorizes
 continuation or a new work item. Otherwise use the reported absolute Work
 directory for all subsequent reads, checks and saves, resolving relative read
 paths from that directory. Situate any edits in its reported checkout.
