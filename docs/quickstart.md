@@ -168,6 +168,15 @@ rather than deleting it: the installer cannot tell what it holds.
 
 ## Install modes
 
+In `local-only` mode SDW installs a clone-wide `pre-push` guard. It refuses
+pushes that send commits adding or changing generated SDW paths, including when
+a later commit deletes the path; remove those paths from the commits before
+pushing. It allows pushes that only delete an SDW path. The guard does not
+protect a fresh clone (hooks are not cloned), `git push --no-verify`, or SDW
+content renamed or copied to other paths. If a foreign `pre-push` hook exists or
+`core.hooksPath` is set, pushes remain unguarded until you add the printed
+snippet at the top of the active hook.
+
 `install.sh` and `update.sh` accept `--mode tracked|records-only|local-only`.
 The default, `tracked`, changes nothing about how SDW installs today. The other
 two keep SDW files out of Git by writing one marked block into the clone's
