@@ -5,6 +5,10 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: Resume reports `recover`, `ask` or `refuse` from local records and
+  Git, including item-related stashes. Questions and unmet conditions stop
+  continuation; the verdict cannot establish external state or record truth.
+
 - **FIX**: `install.sh` and `update.sh` work without a local copy of SDW,
   including the `curl ... | bash` command in the README.
 
