@@ -5,6 +5,12 @@ file.
 
 ## [Unreleased]
 
+- **NEW**: `local-only` installs a clone-wide pre-push guard that refuses
+  commits sending generated SDW paths to a remote. Hooks are not cloned, and
+  `--no-verify` and renamed content are outside its protection. A foreign hook
+  or `core.hooksPath` leaves pushes unguarded until the printed snippet is added
+  at the top of the active hook.
+
 - **FIX**: Resume reports `recover`, `ask` or `refuse` from local records and
   Git, including item-related stashes. Questions and unmet conditions stop
   continuation; the verdict cannot establish external state or record truth.

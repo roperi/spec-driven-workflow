@@ -56,6 +56,13 @@ const MODES = ['tracked', 'records-only', 'local-only']
 const EXCLUDE_BEGIN = '# BEGIN SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK (managed by sdw; do not edit)'
 const EXCLUDE_END = '# END SPEC-DRIVEN-WORKFLOW EXCLUDE BLOCK'
 const EXCLUDE_LABEL = '.git/info/exclude'
+const HOOK_MARKER = '# SPEC-DRIVEN-WORKFLOW PUSH GUARD (managed by sdw)'
+const HOOK_LABEL = '.git/hooks/sdw-push-guard'
+const MANUAL_GUARD_SNIPPET = `sdw_refs=$(cat); sdw_guard="$(git rev-parse --git-common-dir)/hooks/sdw-push-guard"
+[ ! -e "$sdw_guard" ] || printf '%s\\n' "$sdw_refs" | "$sdw_guard" "$@" || exit 1
+exec <<SDW_REFS
+$sdw_refs
+SDW_REFS`
 const MACHINERY_EXCLUDES = ['/.sdw/sdw.mjs', '/.sdw/agents.mjs', '/.sdw/render.mjs', '/.sdw/installer.mjs', '/.sdw/agents/', '/.sdw/templates/', '/.sdw/docs/']
 const LOCAL_ONLY_EXCLUDES = ['/.sdw/', ...SKILL_DIRS.map((directory) => `/${directory}`)]
 const LOCAL_ONLY_WARNING = `Warning: local-only mode. SDW records (.sdw/work/ and .sdw/project-context/) now live only on this machine: they are excluded from Git, so you must back up that data yourself. A fresh clone has neither the exclusion nor SDW.`
@@ -368,6 +375,51 @@ const excludePatterns = (mode, tools) => {
   return mode === 'records-only' ? [...MACHINERY_EXCLUDES, ...tool] : [...LOCAL_ONLY_EXCLUDES, ...tool]
 }
 
+const hookTarget = (targetRoot) => {
+  let common
+  try { common = execFileSync('git', ['-C', targetRoot, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim() }
+  catch { fail('NOT_GIT_REPOSITORY', 'target must be an ordinary Git repository') }
+  return path.resolve(targetRoot, common, 'hooks')
+}
+
+const pushGuardContent = (patterns) => `#!/bin/sh\n${HOOK_MARKER}\nset -eu\nset -f\ntmp=$(mktemp) || exit 1\ntmpchanges=$(mktemp) || exit 1\ntrap \"rm -f \\"$tmp\\" \\"$tmpchanges\\"\" EXIT HUP INT TERM\npaths=${shellQuote(patterns.join(' '))}\nfailed() { echo "SDW push guard: cannot determine commits being sent: $*; refusing push" >&2; exit 1; }\nwhile IFS=' ' read -r local_ref local_oid remote_ref remote_oid; do\n  [ -n "\${local_ref:-}" ] || continue\n  case "$local_oid" in *[!0-9a-fA-F]*) failed "invalid local object id";; esac\n  case "$local_oid" in 0000000000000000000000000000000000000000*) continue;; esac\n  exclude=--not\n  if git cat-file -e "$remote_oid^{commit}" 2>/dev/null; then exclude="$exclude $remote_oid"; fi\n  commits=$(git rev-list "$local_oid" $exclude --remotes="$1") || failed "git rev-list failed"\n  [ -z "$commits" ] && continue\n  for commit in $commits; do\n    changes=$(git -c core.quotepath=false diff-tree --root --no-commit-id --name-only --diff-filter=d -r -c "$commit") || failed "git diff-tree failed"\n    printf \"%s\\n\" \"$changes\" >\"$tmpchanges\"\n    while IFS= read -r changed; do\n      for guarded in $paths; do base=\${guarded#/}; base=\${base%/}; changed=\${changed#/}; case "$changed" in "$base"|"$base"/*) printf '%s\\n' "$changed" >>"$tmp";; esac; done\n    done <\"$tmpchanges\"\n  done\ndone\ntest -s "$tmp" || exit 0\nsort -u "$tmp" | while IFS= read -r changed; do echo "  $changed" >&2; done\necho "SDW push guard: commits containing these SDW paths must be cleaned before pushing" >&2\nexit 1\n`
+
+const preparePushGuard = (plans, targetRoot, patterns) => {
+  const hooks = hookTarget(targetRoot)
+  const guard = path.join(hooks, 'sdw-push-guard')
+  const prePush = path.join(hooks, 'pre-push')
+  if (lstatOrNull(guard)?.isSymbolicLink()) fail('UNSAFE_PATH', `${HOOK_LABEL}: destination is a symlink`)
+  const prePushSymlink = Boolean(lstatOrNull(prePush)?.isSymbolicLink())
+  let current = ''
+  if (!prePushSymlink) try { current = fs.readFileSync(prePush, 'utf8') } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `.git/hooks/pre-push: cannot read destination: ${error.message}`) }
+  let hooksPath = ''
+  try { hooksPath = execFileSync('git', ['-C', targetRoot, 'config', '--get', 'core.hooksPath'], { encoding: 'utf8' }).trim() } catch {}
+  if (patterns !== null) {
+    const guardContent = pushGuardContent(patterns)
+    try { fs.accessSync(lstatOrNull(guard) ? guard : hooks, fs.constants.W_OK) } catch (error) { if (error.code !== 'ENOENT') fail('TARGET_UNREADABLE', `${HOOK_LABEL}: cannot write destination: ${error.message}`) }
+    const guardExists = fs.existsSync(guard)
+    const guardMode = guardExists ? fs.statSync(guard).mode : 0
+    const guardContentMatches = guardExists && fs.readFileSync(guard, 'utf8') === guardContent
+    plans.push({ type: guardExists ? (guardContentMatches && (guardMode & 0o111) ? 'unchanged' : 'update') : 'create', relative: HOOK_LABEL, target: guard, content: Buffer.from(guardContent), executable: true, hook: true })
+    const safePrePush = !hooksPath && !prePushSymlink && (!current || current.includes(HOOK_MARKER))
+    if (safePrePush) {
+      const wrapper = `#!/bin/sh\n${HOOK_MARKER}\nexec "$(dirname "$0")/sdw-push-guard" "$@"\n`
+      const hookMode = fs.existsSync(prePush) ? fs.statSync(prePush).mode : 0
+      plans.push({ type: current ? (current === wrapper && (hookMode & 0o111) ? 'unchanged' : 'update') : 'create', relative: '.git/hooks/pre-push', target: prePush, content: Buffer.from(wrapper), executable: true, hook: true })
+    } else if (hooksPath || prePushSymlink || (current && !current.includes(HOOK_MARKER))) process.stdout.write(`Warning: pushes are NOT guarded because ${hooksPath ? 'core.hooksPath is set' : 'pre-push is not SDW-managed'}. Add the following snippet at the top of the active pre-push hook:\n${MANUAL_GUARD_SNIPPET}\n`)
+    return
+  }
+  const count = worktreeCount(targetRoot)
+  if (count !== 1) return
+  for (const [target, label] of [[prePush, '.git/hooks/pre-push'], [guard, HOOK_LABEL]]) {
+    if (target === prePush && prePushSymlink) continue
+    if (!fs.existsSync(target)) continue
+    let content
+    try { content = fs.readFileSync(target, 'utf8') } catch (error) { fail('TARGET_UNREADABLE', `${label}: cannot read destination: ${error.message}`) }
+    if (content.includes(HOOK_MARKER)) plans.push({ type: 'remove', relative: label, target, hook: true })
+  }
+}
+
 // The exclude file is the one Git reads for this clone; in a linked worktree it
 // lives in the shared Git directory, so one block covers every worktree.
 const excludeTarget = (targetRoot) => {
@@ -569,10 +621,15 @@ const applyPlans = (plans, targetRoot, dryRun, vanished) => {
     process.stdout.write(`${dryRun ? 'Would ' : ''}${plan.type} ${plan.relative}\n`)
     if (dryRun) continue
     if (plan.type === 'remove') {
-      fs.unlinkSync(path.join(targetRoot, plan.relative))
+      if (plan.hook) fs.unlinkSync(plan.target)
+      else fs.unlinkSync(path.join(targetRoot, plan.relative))
       removeEmptySkillFolders(targetRoot, plan.relative)
     } else if (plan.exclude) {
       atomicWrite(plan.target, plan.content, path.join(path.dirname(plan.target), stagedName()))
+    } else if (plan.executable) {
+      fs.mkdirSync(path.dirname(plan.target), { recursive: true })
+      atomicWrite(plan.target, plan.content, path.join(path.dirname(plan.target), stagedName()))
+      fs.chmodSync(plan.target, 0o755)
     } else {
       fs.renameSync(path.join(targetRoot, plan.staged), path.join(targetRoot, plan.relative))
     }
@@ -674,6 +731,8 @@ const main = async (values) => {
   const exclusion = mode !== 'tracked'
     ? prepareExclude(plans, targetRoot, excludePatterns(mode, tools))
     : (values.mode || manifest?.mode) ? prepareExclude(plans, targetRoot, null) : null
+  if (mode === 'local-only') preparePushGuard(plans, targetRoot, excludePatterns(mode, tools))
+  else if (values.mode || manifest?.mode) preparePushGuard(plans, targetRoot, null)
   const patterns = exclusion?.patterns ?? []
   // The tracked-paths report follows this checkout's own mode, never a block
   // another worktree widened.
@@ -698,7 +757,7 @@ const main = async (values) => {
   }
 
   const files = {}
-  for (const plan of plans) if (!plan.block && !plan.seed && !plan.exclude && plan.type !== 'remove') files[plan.relative] = plan.hash
+  for (const plan of plans) if (!plan.block && !plan.seed && !plan.exclude && !plan.hook && plan.type !== 'remove') files[plan.relative] = plan.hash
   const blocks = mode === 'local-only' ? (keptAgentsHash ? { 'AGENTS.md': keptAgentsHash } : {}) : { 'AGENTS.md': sha256(bootstrapBlock()) }
   const nextManifest = {
     schema_version: 1,
@@ -745,7 +804,7 @@ const main = async (values) => {
   const recording = changes || stale.some((relative) => path.posix.dirname(relative) !== path.posix.dirname(PENDING))
   const pendingTarget = path.join(targetRoot, PENDING)
   if (!values.dryRun && recording) {
-    const writes = plans.filter((plan) => ['create', 'update'].includes(plan.type) && !plan.exclude)
+    const writes = plans.filter((plan) => ['create', 'update'].includes(plan.type) && !plan.exclude && !plan.hook)
     stageRun(targetRoot, writes, { written: records.written, stale, notice: plans.some((plan) => plan.seed) })
   }
   applyPlans(plans, targetRoot, values.dryRun, vanished)
