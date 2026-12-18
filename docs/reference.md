@@ -29,18 +29,30 @@ so save substantive artifacts before `next.md`.
 
 Every valid explicit save, including unchanged content, also refreshes generated
 `.git-checkpoint.json` inside the item with the branch (or detached HEAD), full
-HEAD and SHA-256 of NUL-delimited Git porcelain status after the artifact write.
+HEAD, SHA-256 of NUL-delimited Git porcelain status, and the sorted changed
+paths (`statusPaths`, a rename counting as its new path; omitted when more than
+200 paths changed, leaving the digest alone) after the artifact write.
 The sidecar excludes itself from status and has no timestamp; identical context
-preserves its bytes. It is metadata, outside authored artifacts and authorized
-reads. Resume asks about a non-descendant or unavailable saved HEAD (a note for
-complete work); it reports branch and status-digest differences as
-inconsistencies. A descendant commit alone is expected, while its separate
-status change is still reported. Missing, invalid or unusable evidence is
+preserves its bytes. It is local resume state, outside authored artifacts and
+authorized reads; do not commit it (ignore `.sdw/work/*/.git-checkpoint.json`).
+Resume asks about a non-descendant or unavailable saved HEAD (a note for
+complete work) and reports branch differences as inconsistencies. When the
+status differs, it compares paths: a saved path that is no longer changed and
+was not committed since the saved HEAD is reported as gone, and a changed path
+that was not saved is reported as new, so committing saved work is not an
+inconsistency. A sidecar without paths (older, or over 200) is reported as a
+status-digest difference at the same HEAD, and as "status not comparable" once
+HEAD has advanced. Missing, invalid or unusable evidence is
 unknown, and unavailable Git never prevents saving. Invalid sidecar destinations
 are rejected before changing the artifact. Artifact and sidecar replacements are
 separate: a later checkpoint failure reports the saved artifact explicitly, so
-inspect both before retrying. This observes Git status,
-so edits that leave the same status entries are outside its detection.
+inspect both before retrying. This observes Git status, so it is not a full
+change detector: edits that leave the same status entries, and a saved path that
+is committed and then edited again, are not detected. At the same HEAD with the
+same changed paths but a different digest (for example a file staged after the
+save), resume still reports "status digest differs". If Git cannot list the
+committed paths, resume still reports new changed paths, cannot judge saved
+paths as gone, and says the committed-path evidence was unavailable.
 
 The canonical stages and their helper checks:
 

@@ -2621,9 +2621,16 @@ const liveGitCheckpoint = (workDir) => {
   const relative = path.relative(root, path.join(workDir, GIT_CHECKPOINT))
   const status = gitProbeRaw(root, ['status', '--porcelain=v1', '-z', '-uall', '--', '.', `:(top,literal,exclude)${relative}`], null)
   if (status === null) return null
+  // A rename or copy contributes its new path, the first field of the entry.
+  const statusPaths = porcelainEntries(status.toString('utf8')).map((entry) => entry.slice(3).split('\0')[0]).sort()
   return { version: 1, branch: branch || '(detached HEAD)', head,
-    statusDigest: crypto.createHash('sha256').update(status).digest('hex') }
+    statusDigest: crypto.createHash('sha256').update(status).digest('hex'), statusPaths }
 }
+
+// Beyond this many changed paths the sidecar keeps only the digest.
+const STATUS_PATHS_LIMIT = 200
+
+const namedPaths = (paths) => paths.length > 5 ? `${paths.slice(0, 5).join(', ')} and ${paths.length - 5} more` : paths.join(', ')
 
 const assertCheckpointDestination = (workDir) => {
   try {
@@ -2636,7 +2643,9 @@ const assertCheckpointDestination = (workDir) => {
 
 const saveGitCheckpoint = (workDir) => {
   const target = path.join(workDir, GIT_CHECKPOINT)
-  const content = `${JSON.stringify(liveGitCheckpoint(workDir) ?? { version: 1, git: 'unavailable' }, null, 2)}\n`
+  const live = liveGitCheckpoint(workDir)
+  if (live && live.statusPaths.length > STATUS_PATHS_LIMIT) delete live.statusPaths
+  const content = `${JSON.stringify(live ?? { version: 1, git: 'unavailable' }, null, 2)}\n`
   try {
     const stat = fs.lstatSync(target)
     if (!stat.isFile() || stat.isSymbolicLink()) fail('SAVE_FAILED', `${GIT_CHECKPOINT}: destination must be a regular file`)
@@ -2665,10 +2674,35 @@ const gitCheckpointAssessment = (workDir) => {
   if (saved.branch !== live.branch) differences.push(`Git checkpoint: branch differs (saved ${saved.branch}; live ${live.branch})`)
   const ancestry = gitExit(workDir, ['merge-base', '--is-ancestor', saved.head, live.head])
   if (ancestry === 1) differences.push(`Git checkpoint: HEAD differs (saved ${saved.head}; live ${live.head}; not a descendant)`)
-  if (saved.statusDigest !== live.statusDigest) differences.push(`Git checkpoint: status digest differs (saved ${saved.statusDigest}; live ${live.statusDigest})`)
+  let notComparable = ''
+  if (saved.statusDigest !== live.statusDigest) {
+    const digestDiffers = `Git checkpoint: status digest differs (saved ${saved.statusDigest}; live ${live.statusDigest})`
+    const advanced = ancestry === 0 && saved.head !== live.head
+    const savedPaths = Array.isArray(saved.statusPaths) && saved.statusPaths.every((entry) => typeof entry === 'string') ? saved.statusPaths : null
+    // Committed paths are asked only now, and only for a strict descendant. Walk the
+    // commits (not the endpoint diff) so a path committed and then reverted still counts;
+    // -m lists each merge against every parent, which only over-includes paths.
+    const committed = savedPaths && advanced ? gitProbeRaw(workDir, ['log', '--name-only', '--no-renames', '-m', '--format=', '-z', `${saved.head}..${live.head}`]) : ''
+    if (!savedPaths) {
+      if (advanced) notComparable = 'saved without paths'
+      else differences.push(digestDiffers)
+    } else {
+      // A failed history probe cannot judge what is gone; new paths are still judged.
+      if (committed === null) notComparable = 'committed-path evidence unavailable'
+      const committedPaths = new Set((committed ?? '').split('\0').filter(Boolean))
+      const savedSet = new Set(savedPaths); const liveSet = new Set(live.statusPaths)
+      const gone = committed === null ? [] : savedPaths.filter((entry) => !liveSet.has(entry) && !committedPaths.has(entry))
+      const added = live.statusPaths.filter((entry) => !savedSet.has(entry))
+      if (gone.length) differences.push(`Git checkpoint: saved changes are gone: ${namedPaths(gone)}`)
+      if (added.length) differences.push(`Git checkpoint: new uncommitted changes since save: ${namedPaths(added)}`)
+      // Same paths at the same HEAD with a different digest still means the status changed.
+      if (!gone.length && !added.length && !advanced) differences.push(digestDiffers)
+    }
+  }
   return { note: ancestry !== 0 && ancestry !== 1 ? 'Git checkpoint: unknown (saved HEAD ancestry unavailable)'
-    : differences.length ? `Git checkpoint: context differs; saved branch ${saved.branch}; HEAD ${saved.head}`
-      : `Git checkpoint: matches (saved branch ${saved.branch}; HEAD ${saved.head}; live HEAD is equal or a descendant)`,
+    : differences.length ? `Git checkpoint: context differs; saved branch ${saved.branch}; HEAD ${saved.head}${notComparable === 'committed-path evidence unavailable' ? '; committed-path evidence unavailable' : ''}`
+      : notComparable ? `Git checkpoint: status not comparable (${notComparable}); saved branch ${saved.branch}; HEAD ${saved.head}; live HEAD is a descendant`
+        : `Git checkpoint: matches (saved branch ${saved.branch}; HEAD ${saved.head}; live HEAD is equal or a descendant)`,
   inconsistencies: differences }
 }
 

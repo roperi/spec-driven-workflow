@@ -5,6 +5,13 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: `resume` no longer reports a Git checkpoint inconsistency after you
+  commit saved work. Saves now record the changed paths (up to 200), so resume
+  still reports saved changes that disappeared without a commit and new
+  uncommitted changes. Older saves are reported as not comparable once you have
+  committed. The `.git-checkpoint.json` file is local state: add
+  `.sdw/work/*/.git-checkpoint.json` to `.gitignore` and do not commit it.
+
 - **NEW**: `local-only` installs a clone-wide pre-push guard that refuses
   commits sending generated SDW paths to a remote. Hooks are not cloned, and
   `--no-verify` and renamed content are outside its protection. A foreign hook
