@@ -648,8 +648,10 @@ overwrite partial edits, and never repeat an uncertain external action
 blindly.
 
 The helper's `.git-checkpoint.json` inside the work directory is local resume
-state: do not commit it. Ignore it in the repository, for example with
-`.sdw/work/*/.git-checkpoint.json` in `.gitignore`.
+state: do not commit it. Save keeps it out of Git by adding it to a
+`.gitignore` inside the work directory. If that path is a symlink or not a
+regular file, or the repository's own ignore rules re-include the file, add the
+ignore rule yourself.
 
 ## Records
 

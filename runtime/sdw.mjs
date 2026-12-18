@@ -1558,10 +1558,12 @@ const validateContent = (workDir, artifact, content) => {
   }
 }
 
-const atomicWrite = (target, content) => {
+// `exact` sets the temporary file to precisely `mode` (no umask) before the rename.
+const atomicWrite = (target, content, mode = 0o600, exact = false) => {
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`)
   try {
-    fs.writeFileSync(temporary, content.endsWith('\n') ? content : `${content}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 })
+    fs.writeFileSync(temporary, content.endsWith('\n') ? content : `${content}\n`, { encoding: 'utf8', flag: 'wx', mode })
+    if (exact) fs.chmodSync(temporary, mode)
     const handle = fs.openSync(temporary, 'r')
     try { fs.fsyncSync(handle) } finally { fs.closeSync(handle) }
     if (process.env.SDW_TEST_INTERRUPT_CHECKPOINT_BEFORE_RENAME === '1' && path.basename(target) === GIT_CHECKPOINT) fail('SAVE_INTERRUPTED', 'simulated checkpoint interruption before atomic replacement')
@@ -2641,7 +2643,28 @@ const assertCheckpointDestination = (workDir) => {
   }
 }
 
+// Keep the local sidecar out of Git. Only a regular file is touched; a symlink or
+// other kind of entry is neither followed nor changed, and never fails the save.
+const ensureCheckpointIgnored = (workDir) => {
+  const target = path.join(workDir, '.gitignore')
+  let current = ''
+  let existingMode = null
+  try {
+    const stat = fs.lstatSync(target)
+    if (!stat.isFile()) return
+    existingMode = stat.mode & 0o7777
+    current = fs.readFileSync(target, 'utf8')
+    if (current.split('\n').some((line) => line.replace(/\r$/u, '') === GIT_CHECKPOINT)) return
+  } catch (error) {
+    if (error.code !== 'ENOENT') return
+  }
+  // A new file takes the ordinary umask default; an existing one keeps its permission bits.
+  atomicWrite(target, `${current}${current && !current.endsWith('\n') ? '\n' : ''}${GIT_CHECKPOINT}\n`, existingMode ?? 0o666, existingMode !== null)
+}
+
 const saveGitCheckpoint = (workDir) => {
+  // First: the new .gitignore is an ordinary changed path in the status below.
+  ensureCheckpointIgnored(workDir)
   const target = path.join(workDir, GIT_CHECKPOINT)
   const live = liveGitCheckpoint(workDir)
   if (live && live.statusPaths.length > STATUS_PATHS_LIMIT) delete live.statusPaths
