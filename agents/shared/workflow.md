@@ -647,6 +647,10 @@ resume after an interruption, inspect actual results before retrying, never
 overwrite partial edits, and never repeat an uncertain external action
 blindly.
 
+The helper's `.git-checkpoint.json` inside the work directory is local resume
+state: do not commit it. Ignore it in the repository, for example with
+`.sdw/work/*/.git-checkpoint.json` in `.gitignore`.
+
 ## Records
 
 Normal work uses `scope.md`, `spec.md`, `plan.md`, `tasks.md`,
