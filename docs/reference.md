@@ -34,7 +34,14 @@ paths (`statusPaths`, a rename counting as its new path; omitted when more than
 200 paths changed, leaving the digest alone) after the artifact write.
 The sidecar excludes itself from status and has no timestamp; identical context
 preserves its bytes. It is local resume state, outside authored artifacts and
-authorized reads; do not commit it (ignore `.sdw/work/*/.git-checkpoint.json`).
+authorized reads; do not commit it. A save also ensures the item's own
+`.gitignore` lists `.git-checkpoint.json`: it creates the file, or appends the
+line to a regular file that lacks it, and never rewrites a file that has it. A
+symlink or other non-regular `.gitignore` is left untouched and the save still
+succeeds, and so does a repository rule that re-includes the file: in either
+case add the ignore rule yourself. An existing file keeps its permission bits; a
+new one takes the umask default. That `.gitignore` is an ordinary changed path in
+the status comparison.
 Resume asks about a non-descendant or unavailable saved HEAD (a note for
 complete work) and reports branch differences as inconsistencies. When the
 status differs, it compares paths: a saved path that is no longer changed and

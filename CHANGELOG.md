@@ -9,8 +9,16 @@ file.
   commit saved work. Saves now record the changed paths (up to 200), so resume
   still reports saved changes that disappeared without a commit and new
   uncommitted changes. Older saves are reported as not comparable once you have
-  committed. The `.git-checkpoint.json` file is local state: add
-  `.sdw/work/*/.git-checkpoint.json` to `.gitignore` and do not commit it.
+  committed. The `.git-checkpoint.json` file is local state and should not be
+  committed.
+
+- **FIX**: A save now keeps the local `.git-checkpoint.json` file out of Git by
+  itself: it adds the file to a `.gitignore` inside the work item, so you no
+  longer need to add `.sdw/work/*/.git-checkpoint.json` to your repository's
+  `.gitignore` as an earlier entry suggested. An existing item `.gitignore` is
+  only appended to (keeping its permissions). If that `.gitignore` is a symlink
+  or not a regular file, or your repository's own rules re-include the file, add
+  the ignore rule yourself.
 
 - **NEW**: `local-only` installs a clone-wide pre-push guard that refuses
   commits sending generated SDW paths to a remote. Hooks are not cloned, and
