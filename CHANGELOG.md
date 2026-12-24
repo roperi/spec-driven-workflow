@@ -5,6 +5,20 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: Installing or updating from a remote source no longer leaves a
+  `sdw-installer-render-*` folder in your temporary directory, whether the run
+  succeeds or fails. Folders left by earlier runs are not removed and can be
+  deleted.
+
+- **DOCS**: The quickstart's steps for renaming a work item now record the
+  former work ID and branch name in `next.md`, without naming a `handoff.md`
+  file that SDW does not create.
+
+- **DOCS**: The README now opens with what SDW keeps and why, says where a first
+  run stops for you, and shows review and delivery in its diagram.
+
+- **DOCS**: The README's comparison with other tools is updated (December 2026).
+
 - **FIX**: `resume` no longer reports a Git checkpoint inconsistency after you
   commit saved work. Saves now record the changed paths (up to 200), so resume
   still reports saved changes that disappeared without a commit and new

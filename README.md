@@ -1,16 +1,13 @@
 # Spec Driven Workflow
 
-Spec Driven Workflow (SDW) helps you understand and agree the work, then carries
-it through implementation and verification while preserving decisions, progress,
-and authority across sessions, models, and tools — in plain Markdown, not chat
-history.
+Spec Driven Workflow (SDW) keeps an AI coding agent's work in your repository,
+not in the agent's session. The agreed scope, plan, decisions, evidence, and next
+action are plain Markdown files in one predictable place. If a session is cut off,
+or you want a second opinion, open the same repository in another coding agent or
+with another model and continue from those files.
 
-Agents are fast at individual edits, but long-running work loses structure:
-requirements drift, decisions disappear into chat history, and context is gone
-when the session restarts. SDW gives that work a durable, repository-owned path
-from an agreed scope to verified delivery, so you, a later session, or a
-different model or tool can pick it up without replaying the original
-conversation.
+Use it for work that outlasts one session, or that you want to be able to inspect
+afterwards. [Go to the quick start.](#quick-start)
 
 The lifecycle is one resumable flow:
 
@@ -19,7 +16,8 @@ plan → implement → validate → review → deliver
 ```
 
 `sdw.plan` writes the scope, specification, plan, and tasks in one stage and
-stops once, for your approval of the plan. The first normal work item in a
+stops for your approval of the plan, unless your request was already precise and
+authorized the work. The first normal work item in a
 project also drafts its project context (a constitution and technical context)
 and stops once, before the scope, for your approval of those files, which you may
 decline instead. When you are unsure whether the work
@@ -66,10 +64,22 @@ language. For example:
 - **Claude Code** — start `claude` and paste the request, or use
   `claude --agent sdw.workflow` to select the entrypoint explicitly.
 
-The agent creates `.sdw/work/fix-login-timeout/`, drafts the initial artifacts,
-and carries the work through scope, specification, planning, and implementation as far
-as your request authorizes. You do not run a helper command to start. A
-planning-only request leaves an explicit stop in `next.md`.
+`fix-login-timeout` is the work ID: a short name you choose for this piece of
+work. The agent creates `.sdw/work/fix-login-timeout/` and writes its records
+there. You do not run a helper command to start.
+
+On a first run, expect the agent to stop and wait for you:
+
+1. **Project context.** For normal work, it drafts a constitution (rules the
+   project must keep) and a technical context, and asks you to approve them. You
+   can decline instead.
+2. **The plan.** It presents the scope, specification, plan, and tasks. Reply in
+   the same chat with your changes, or approve it, for example: "I approve the
+   plan."
+
+Small work is recorded compactly and skips the project context step. A request
+that is precise and already authorizes the work can skip the plan stop. Ask for
+planning only and the agent stops after the plan, noting that in `next.md`.
 
 SDW requires Node.js 18 or newer and an ordinary Git repository; the one-line
 installer also needs `curl` or `wget`. The `--tools` list selects which native
@@ -89,13 +99,14 @@ Prefer a terminal command instead? The [quick start](docs/quickstart.md) and
 
 ```mermaid
 flowchart LR
-  A[You give an objective] --> B[Scope and specification]
-  B --> C[Plan and tasks]
-  C --> D[Implement one authorized task, with checkpoints]
-  D --> E[Validate with real evidence]
-  E --> F[Write next.md]
-  F --> G[Resume in the same or another tool]
-  G --> C
+  A[You give an objective] --> B[Plan]
+  B --> C[Implement]
+  C --> D[Validate]
+  D --> E[Review]
+  E --> F[Deliver]
+  N[(Records and next.md)]
+  B & C & D & E & F -.save.-> N
+  N -.resume in the same or another agent.-> R[Next step]
 ```
 
 Each work item lives in `.sdw/work/<work-id>/`. Records are created as their
@@ -110,9 +121,10 @@ than proving it correct.
 
 ## Supported tools
 
-Codex, OpenCode, and Claude Code receive native projections rendered from the
-same canonical prompts, so work started in one can be resumed in another. Other
-tools can read the canonical Markdown prompts directly. See
+SDW is not tied to one coding agent. Native integration today covers Codex,
+OpenCode, and Claude Code, rendered from the same canonical prompts, so work
+started in one can be resumed in another. Other tools can read the canonical
+Markdown prompts directly. See
 [integrations](docs/integrations.md) for the projected files and route details.
 
 ## How SDW compares
@@ -126,13 +138,13 @@ plugs into, and where the work lives.
 | --- | --- | --- | --- | --- |
 | **SDW** | Markdown records + dependency-free Node helper (MIT) | Codex, OpenCode, and Claude Code natively; any tool can read the canonical prompts | Full lifecycle `scope → … → deliver` with explicit stops; compact or hardened rigor | Repo files under `.sdw/work/`; resume across sessions, models, and supported tools through `next.md` |
 | [Spec Kit](https://github.com/github/spec-kit) | Python CLI + agent skills (MIT) | Many agents through integration keys | `constitution → specify → plan → tasks → implement → converge`, plus bug-fix and idea-assessment extensions | Project artifacts under `.specify/`; specs evolve over time |
-| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Node CLI + slash commands (MIT) | 30+ agents | `explore → propose → apply → archive`; lighter, revisable artifacts | `openspec/` specs and per-change folders; optional shared Stores for cross-repo planning |
-| [Superpowers](https://github.com/obra/superpowers) | Plugin and skill library (MIT) | Many agents and IDEs | Auto-triggered `brainstorm → worktree → plan → subagent/TDD execution → review → finish branch` | Design docs, plans, and git worktrees, organized around the active session |
-| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | Skills CLI, plugins, and modules (MIT) | Skills-capable tools | Right-sized `clarify → plan → build/verify → learn`, with specialized agent perspectives | Briefs, specs, and architecture as durable project context |
-| [GSD Core](https://github.com/open-gsd/gsd-core) | Node installer + command and agent bundles (MIT) | Claude Code, Codex, OpenCode, Copilot, Cursor, Windsurf, and more | Per-milestone `discuss → plan → execute → verify → ship` | `STATE.md` and `CONTEXT.md` survive session boundaries; fresh-context subagents |
-| [Kiro](https://kiro.dev) | Integrated IDE, CLI, web, and mobile product (proprietary, AWS) | Its own surfaces; ACP, `AGENTS.md`, and Skills | Specs `requirements → design → tasks`, with parallel task execution and property-based checks | Project specs and cloud sessions; steering files sync across its surfaces |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | CLI + agent skills (MIT) | 30+ agents | `explore → propose → apply → archive`; lighter, revisable artifacts | `openspec/` specs and per-change folders; optional shared Stores (beta) for cross-repo planning |
+| [Superpowers](https://github.com/obra/superpowers) | Plugin and skill library (MIT) | Many agents and IDEs | Auto-triggered `brainstorm → plan → worktree → subagent or inline TDD execution → review → finish branch` | Design docs, plans, and git worktrees |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | Skills CLI, plugins, and modules (MIT) | Skills-capable tools | Right-sized `clarify → plan → build/verify → learn`, with specialized agent perspectives | Tickets, specs, and shared planning documents under `_bmad-output/` |
+| [GSD Core](https://github.com/open-gsd/gsd-core) | Node installer + command and agent bundles (MIT) | Claude Code, Codex, OpenCode, Copilot, Cursor, Windsurf, and more | Per-phase `discuss → plan → execute → verify → ship` | `STATE.md` and `CONTEXT.md` under `.planning/` survive session boundaries; fresh-context subagents |
+| [Kiro](https://kiro.dev) | Integrated IDE, CLI, web, and mobile product (proprietary, AWS) | Its own surfaces; ACP, `AGENTS.md`, and Skills | Specs `requirements → design → tasks`, with parallel task execution and, in the IDE, property-based checks | Project specs and cloud sessions; steering files sync across its surfaces |
 
-*Summary of each project's public documentation as of September 2026; not a
+*Summary of each project's public documentation as of December 2026; not a
 ranking, and the details are changing. Each name links to its project.*
 
 ## Documentation

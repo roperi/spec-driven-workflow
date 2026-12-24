@@ -528,15 +528,23 @@ const loadSource = async (values) => {
 
 const readSourceFile = async (source, relative) => source.remote ? fetchText(source.identity, relative) : fs.readFileSync(sourcePath(source.root, relative), 'utf8')
 
+const removeTemporary = (directory) => fs.rmSync(directory, { recursive: true, force: true })
+
 const loadRenderer = async (source, readFile) => {
   if (!source.remote) return import(pathToFileURL(sourcePath(source.root, 'runtime/render.mjs')).href)
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'sdw-installer-render-'))
-  fs.mkdirSync(path.join(temporary, 'runtime'))
-  fs.mkdirSync(path.join(temporary, 'agents'))
-  fs.writeFileSync(path.join(temporary, 'runtime/render.mjs'), await readFile('runtime/render.mjs'))
-  fs.writeFileSync(path.join(temporary, 'runtime/agents.mjs'), await readFile('runtime/agents.mjs'))
-  for (const agent of CANONICAL_AGENTS) fs.writeFileSync(path.join(temporary, 'agents', agent), await readFile(`agents/${agent}`))
-  return { module: await import(pathToFileURL(path.join(temporary, 'runtime/render.mjs')).href), temporary, root: temporary }
+  try {
+    fs.mkdirSync(path.join(temporary, 'runtime'))
+    fs.mkdirSync(path.join(temporary, 'agents'))
+    fs.writeFileSync(path.join(temporary, 'runtime/render.mjs'), await readFile('runtime/render.mjs'))
+    fs.writeFileSync(path.join(temporary, 'runtime/agents.mjs'), await readFile('runtime/agents.mjs'))
+    for (const agent of CANONICAL_AGENTS) fs.writeFileSync(path.join(temporary, 'agents', agent), await readFile(`agents/${agent}`))
+    // The caller removes the folder: the renderer reads from it while rendering.
+    return { module: await import(pathToFileURL(path.join(temporary, 'runtime/render.mjs')).href), temporary, root: temporary }
+  } catch (error) {
+    removeTemporary(temporary)
+    throw error
+  }
 }
 
 const bootstrapBlock = () => `${BEGIN}
@@ -685,17 +693,21 @@ const main = async (values) => {
   const rendererLoaded = await loadRenderer(source, readFile)
   const renderer = rendererLoaded.module ?? rendererLoaded
   const rendererRoot = rendererLoaded.root ?? source.root
-  for (const tool of tools) {
-    for (const agent of CANONICAL_AGENTS) {
-      const content = tool === 'codex'
-        ? renderer.renderCodex(sourcePath(rendererRoot, `agents/${agent}`))
-        : tool === 'claude'
-          ? renderer.renderClaude(sourcePath(rendererRoot, `agents/${agent}`))
-          : renderer.renderOpenCode(sourcePath(rendererRoot, `agents/${agent}`))
-      const destination = nativeRelative(tool, agent)
-      desiredPaths.add(destination)
-      prepareFile(plans, targetRoot, destination, content, records)
+  try {
+    for (const tool of tools) {
+      for (const agent of CANONICAL_AGENTS) {
+        const content = tool === 'codex'
+          ? renderer.renderCodex(sourcePath(rendererRoot, `agents/${agent}`))
+          : tool === 'claude'
+            ? renderer.renderClaude(sourcePath(rendererRoot, `agents/${agent}`))
+            : renderer.renderOpenCode(sourcePath(rendererRoot, `agents/${agent}`))
+        const destination = nativeRelative(tool, agent)
+        desiredPaths.add(destination)
+        prepareFile(plans, targetRoot, destination, content, records)
+      }
     }
+  } finally {
+    if (rendererLoaded.temporary) removeTemporary(rendererLoaded.temporary)
   }
   if (tools.includes('claude')) {
     const destination = '.claude/rules/sdw.md'

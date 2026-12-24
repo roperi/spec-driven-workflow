@@ -257,8 +257,8 @@ git branch -m <early-branch> <issue-branch>
 ```
 
 Then set `work_id: <issue-id>` in `next.md`, and record the former work ID and
-former branch name in `handoff.md` (in `next.md`'s Work context when the work
-item keeps no `handoff.md`). Run `node .sdw/sdw.mjs check .sdw/work/<issue-id> <activity>`
+former branch name in `next.md`'s Work context. Run
+`node .sdw/sdw.mjs check .sdw/work/<issue-id> <activity>`
 with the activity for the item's current stage (for example `plan` while
 planning is unfinished); the helper needs both arguments. A leftover
 `work_id` mismatch is reported there until it is fixed.
