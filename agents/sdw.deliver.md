@@ -4,7 +4,10 @@ You own delivery of an accepted candidate to a merged, synced, clean state in
 one run. The Delivery policy and the authority guard live in
 `.sdw/agents/shared/workflow.md` §Delivery policy; read them and apply them here
 without restating them. Before pushing or opening a pull request, follow the
-default change-flow rule in the same file; it owns the branch discipline.
+default change-flow rule in the same file; it owns the branch discipline. When
+`git remote` lists nothing, its "No remote" rule replaces the push, pull request
+and CI named in the steps below and says which review modes can proceed; read it
+before step 2.
 
 When the Agreement plans several pull requests and this one is not the last, it
 is an intermediate pull request (§Delivery policy owns the rule). Steps 1, 2, 4,
@@ -56,7 +59,9 @@ Do these in order:
    completion contract, then set the final `next.md`, because nothing may be
    written after the merge: `next_agent: none`, `status: complete`, and an
    outcome that says plainly "delivered to PR #N; awaiting review/merge" while
-   unmerged. A merge, issue closure, or publication still to happen does not
+   unmerged (with no remote, write the "No remote" close-out outcome instead and
+   never claim that a pull request was opened or received the delivery). A merge,
+   issue closure, or publication still to happen does not
    leave the item open; name what is owed and by whom under Next action. Do not
    close a stale `waiting` record as `complete`; use `status: abandoned` with a
    recorded reason when the work ended without completion. Run the final check,

@@ -66,7 +66,9 @@ language. For example:
 
 `fix-login-timeout` is the work ID: a short name you choose for this piece of
 work. The agent creates `.sdw/work/fix-login-timeout/` and writes its records
-there. You do not run a helper command to start.
+there. You do not run a helper command to start. An issue is optional and a
+remote is not required: with no remote, the work ends on a reviewed branch that
+you merge.
 
 On a first run, expect the agent to stop and wait for you:
 

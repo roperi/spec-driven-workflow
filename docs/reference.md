@@ -96,6 +96,15 @@ request. Merge and publication remain explicit, separately authorized human
 actions. The exact rule lives in the
 [shared workflow instructions](../agents/shared/workflow.md).
 
+Neither an issue tracker nor a remote is required. When `git remote` lists
+nothing, work ends on a reviewed work branch with its records committed, and you
+merge it, or grant the agent the merge. The records say it was not pushed and no
+pull request was opened. In a repository with no commits, the agent asks at plan
+approval to make one initial commit first. A delivery setting that needs a
+remote stops the work instead of being skipped. That includes `automated` and
+`human` review, which work through a pull request; `none` and `self` review
+proceed, and you can choose one of them for a single work item.
+
 `sdw.review` is the **pre-publication** review: it records the review context
 (`self`, `fresh`, or `independent`) and a ready/not-ready conclusion, and each
 candidate's `review.md` section is frozen once that candidate is published (a
@@ -278,7 +287,8 @@ closure; unknown, inaccessible, or absent remote state stays explicitly unknown
 and fails closed, and reconciliation never grants merge, closure, or publication
 authority. A record written before an external action completed moves from
 `waiting` to `reconcile` and then to `complete` or `abandoned` once reconciled.
-A reviewed, published PR is the endpoint; `complete` means that endpoint
+A reviewed, published PR is the endpoint (with no remote, the reviewed,
+closed-out work branch); `complete` means that endpoint
 was reached, not that a human merged, and reconciliation adds no new
 merge-completion outcome.
 

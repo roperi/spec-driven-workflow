@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "3064ac9303e1e8cbedb18734ac4956ac0601734c0a6b69095e6f1d704672b303",
+  "export_tree_sha256": "895dd7645ca9bc4eac273a952871cf2422b6fcd5284ed59b05061806769dc7cf",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "a981e464ee7bf59e8fea4bb812b5b51f0b0410e7bf9a5790fb515169d766773b"
+      "sha256": "67d858633702015f657af8a22c630aeb9731341e13f2cea61d38d497428803e3"
     },
     {
       "mode": "0644",
@@ -29,12 +29,12 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "98391d112d826905791a1df2f09633457af22645e8fc84c70d9806378fdfd1de"
+      "sha256": "0de9cd0ad0398b96c0bc029a3a7338eb1cc8d8c25f557e2de06d0ab0243c14d6"
     },
     {
       "mode": "0664",
       "path": "agents/sdw.deliver.md",
-      "sha256": "0f0534ac8e2f9086c155c8253c93e6627f81b36af53bf0957b7d49cb3f97d372"
+      "sha256": "5a5ba81fd73c21390c2c71037bea56d869b711f9b59ad21cd88752f05e0ae0df"
     },
     {
       "mode": "0664",
@@ -49,7 +49,7 @@
     {
       "mode": "0664",
       "path": "agents/sdw.resume.md",
-      "sha256": "2b83d2c01f74a59c0ba4aa2885e44fafda93e62776967112dcf7c729b80fbf29"
+      "sha256": "af4bce9f1ecbdefc57f857dcf780cc7cc482bc330d7b3666c155342d228eb6ae"
     },
     {
       "mode": "0664",
@@ -69,7 +69,7 @@
     {
       "mode": "0664",
       "path": "agents/shared/workflow.md",
-      "sha256": "59da71a6d9debcfe2d64e12f04ab2081edcc9131a0bd89a7cab5219d1442b266"
+      "sha256": "f24a20d019012ea9458a894d6552e6d1d995eb2fddc499ca03810a4de6052f50"
     },
     {
       "mode": "0664",
@@ -94,12 +94,12 @@
     {
       "mode": "0664",
       "path": "docs/quickstart.md",
-      "sha256": "16fb9493aa902670c510381585b9ba7d9ee8eeb6df59b9b008f930e5fcfeb52d"
+      "sha256": "923d641b55f937fddedae9cebfc241e0cce73f1669d2a63e41853c849f1770eb"
     },
     {
       "mode": "0664",
       "path": "docs/reference.md",
-      "sha256": "1cdd0646211139db53dd8c8cf3898835c06071e771ef8e95c6eaf27123fb8684"
+      "sha256": "5cd9ad789a3602b004d97e7cc3eff5b440827f0e40ccd286c738feaf7a8eca28"
     },
     {
       "mode": "0644",
@@ -164,7 +164,7 @@
     {
       "mode": "0664",
       "path": "templates/next.md",
-      "sha256": "743085620712c42ede224ea38b2924a2daea0a3db370a15fdd76ddb1f03a35e4"
+      "sha256": "a27f9e79777ceba2f8d41aca7ffe904acdfc321b0b46273b28b3b0da6238a22a"
     },
     {
       "mode": "0664",

@@ -478,6 +478,33 @@ branch before continuing. No bootstrap path authorizes a direct push to the
 default branch; the unconditional prohibition applies to the initial-seed case
 too.
 
+**No remote.** When `git remote` lists nothing, there is no pull request to open:
+the endpoint is the reviewed work branch, which the owner merges. An unreachable
+remote is a blocker, not this case. Wherever these instructions name a pull
+request as what is reviewed or merged, read the work branch; a merge is observed
+in local Git history; and there is no push or CI to wait for.
+
+- **Close out.** Commit the closed records on the work branch with
+  `next_agent: none`, `status: complete`, and an outcome that names the branch and
+  says it was not pushed, no pull request was opened and, while unmerged, it is
+  not merged. This replaces any pull request outcome, such as "delivered to PR
+  #N", quoted elsewhere. `check deliver` applies unchanged.
+- **Merge.** Merge into the local default branch only on the owner's word or a
+  Delivery policy grant. After that merge the merged work branch may be deleted
+  with `git branch -d`, never forced. The local Git history is the evidence of
+  the merge, and nothing is written to the repository after the merge.
+- **No commits yet.** The default branch is the one `HEAD` names. A work branch
+  needs a commit to start from, so ask at plan approval to make one initial
+  commit on the default branch, say what goes in it, and make it only when
+  approved. Then start the work branch from it.
+- **Delivery settings.** A setting that needs a remote stops the work with a
+  report naming the setting; it is never skipped or treated as satisfied. The
+  `none` and `self` review modes proceed. `automated` and `human` are defined
+  around a pull request, so an effective policy using either is such a setting.
+  An item override in the Agreement may choose another mode. Name the setting
+  when stating the effective policy at plan approval; unless the owner overrides
+  it there, the work proceeds through pre-publication review and delivery stops.
+
 **Override.** A documented project change-flow policy may replace the default
 feature-branch and pull-request landing route with a different landing process,
 and the session follows that policy instead. To count, the policy must live in a
@@ -533,11 +560,14 @@ explicitly: once the action is observed complete, move the record to `reconcile`
 then reconcile it to `complete` or `abandoned` with the observed evidence
 recorded.
 
-A normal work item's endpoint is its reviewed, published pull request. `sdw.deliver` closes the item on its own branch before the merge: the
+A normal work item's endpoint is its reviewed, published pull request (with no
+remote, its closed-out work branch; §Default change flow, "No remote").
+`sdw.deliver` closes the item on its own branch before the merge: the
 records are reconciled, the retrospective is written there, and a project that
 archives does so there. `complete` means the authorized endpoint was reached, not that a human
 merged; the outcome says "delivered to PR #N; awaiting review/merge"
-while unmerged. Because the record is `complete` before the merge, the actions
+while unmerged (with no remote, write the "No remote" close-out outcome instead
+and never claim that a pull request was opened or received the delivery). Because the record is `complete` before the merge, the actions
 that follow (merge when granted, sync, clean) are driven by the live pull-request
 state and the Delivery policy, not by a record write: `sdw.resume` on a complete
 item whose PR is open and merge-ready, under a policy that grants merge, performs
@@ -945,7 +975,8 @@ section names:
   review. `automated`: the agent requests it if the mechanism needs a trigger,
   waits, and addresses findings up to the stated round limit. `human`: the agent
   reports "waiting on <reviewer>" with the PR link and stops; on resume after
-  approval it continues from the merge-ready step.
+  approval it continues from the merge-ready step. With no remote, `automated`
+  and `human` stop under the "No remote" rule in §Default change flow.
 - **CI**: whether the agent fixes failures within the item's scope or only
   reports them.
 - **Merge**: `on the owner's word` or `agent merges when merge-ready`.
@@ -995,7 +1026,8 @@ update the default branch from `origin` fast-forward only, delete the merged wor
 branch locally and on the remote, prune stale remote references, and remove a
 worktree it created for this item when clean. It never deletes alternatives,
 unmerged branches, unrelated worktrees, or locally modified files, never forces,
-and never acts on a merge it did not observe.
+and never acts on a merge it did not observe. With no remote, the "No remote"
+rule in §Default change flow says what is observed and cleaned instead.
 
 ## Progressive assurance
 

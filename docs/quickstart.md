@@ -222,6 +222,9 @@ If you begin with an idea rather than an objective in a repository, follow
 these stages in order. Each stage ends at a decision that is yours, so you can
 always tell where the work is and what comes next. Work that already starts from
 an issue in an existing repository gains no extra step: skip this section.
+An issue tracker is optional, and a remote is not required. With no remote, work
+ends on a reviewed branch that you merge (see the
+[reference](reference.md)).
 
 1. **Idea.** Say what you want in plain words. SDW does not need a repository
    for this stage. You decide: pursue it, park it, or reshape it.
@@ -243,11 +246,12 @@ an issue in an existing repository gains no extra step: skip this section.
    You decide: keep, adapt, or reject each default article, or decline.
 6. **Assess.** Optional. Ask whether the work is worth doing; the agent stops
    for your go, clarify, or stop. You decide: go, clarify, or stop.
-7. **First issue.** Publish the issue on your issue template, then point SDW at
-   it. You decide: the issue's outcome and acceptance bar.
+7. **First issue.** Optional. If you track work in issues, publish one on your
+   issue template and point SDW at it; otherwise give SDW the objective and a
+   work ID. You decide: the outcome and acceptance bar.
 
-Early work that happened before the issue (notes, an early SDW work item, a
-branch with an informal name) moves onto the issue by hand. There is no rename
+If you do open an issue, early work that happened before it (notes, an early SDW work item, a
+branch with an informal name) moves onto it by hand. There is no rename
 command, and `check` requires `work_id` in `next.md` to match the directory
 name, so:
 

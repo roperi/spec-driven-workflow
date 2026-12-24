@@ -5,6 +5,15 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: A work item in a repository with no remote now has a defined end: a
+  reviewed work branch with its records committed, claiming no push or pull
+  request. You merge it, or grant the agent the merge; after merging, it may delete
+  the branch with a safe delete. In a repository with no commits, the agent asks at plan
+  approval to make an initial one. An issue is optional and a remote is not
+  required. With `automated` or `human` review, which need a pull request, the
+  work stops and says so; you can choose `none` or `self` for that work item.
+  Repositories with a remote behave as before.
+
 - **FIX**: A work item no longer stays `waiting` after its pull request merges.
   Delivery marks it `complete` on the work branch even when a merge, issue
   closure or publication is still to happen, and records what is owed and by

@@ -75,7 +75,8 @@ the Delivery policy in `.sdw/agents/shared/workflow.md` §Delivery policy: if it
 is merge-ready and the effective policy grants merge, perform the merge; if the
 PR is observed merged, perform sync and clean; otherwise report the state and
 who acts next. None of these writes a record, and none widens the authority
-guard.
+guard. With no remote, the work branch stands in for the pull request under the
+"No remote" rule in `.sdw/agents/shared/workflow.md` §Default change flow.
 
 After an intermediate pull request (the Agreement plans several pull requests and
 this one was not the last), the record is `ready` before the merge, so `ready`
