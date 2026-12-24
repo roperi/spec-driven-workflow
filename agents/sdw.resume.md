@@ -77,11 +77,15 @@ PR is observed merged, perform sync and clean; otherwise report the state and
 who acts next. None of these writes a record, and none widens the authority
 guard.
 
-After an observed intermediate pull request merge (the Agreement plans several
-pull requests and this one was not the last), sync and clean under the shared
-authority, reconcile the `waiting` record to its recorded next responsibility
-with `status: ready`, and continue that responsibility; it is not an endpoint.
-The rule lives in `.sdw/agents/shared/workflow.md` §Delivery policy.
+After an intermediate pull request (the Agreement plans several pull requests and
+this one was not the last), the record is `ready` before the merge, so `ready`
+does not show that the merge happened: observe the pull request merged before
+starting a slice that builds on it, and otherwise report the state and who acts
+next. After the observed merge, sync and clean under the shared authority and
+continue the recorded next responsibility; it is not an endpoint. A record still
+`waiting` on an intermediate merge (written earlier) moves to `status: ready`
+once the merge is observed, never to `complete`. The rule lives in
+`.sdw/agents/shared/workflow.md` §Terminal state and reconciliation.
 
 Apply the shared terminal-state reconciliation rule to the reported status. A
 `waiting` record is externally blocked when the helper reports that outcome;

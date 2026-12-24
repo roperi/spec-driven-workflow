@@ -189,9 +189,11 @@ Compact records bypass the closure contract.
 
 A reviewed, published PR is a valid normal endpoint: `sdw.deliver` closes the work
 item on its own branch after CI and before external review, and the PR records the human merge;
-the work item does not re-record it. If the agreement explicitly names the merge itself as the
-endpoint, the item is not complete until a human with that authority confirms it
-or the record carries applicable external evidence; a post-merge bookkeeping
+the work item does not re-record it. A merge, issue closure, or publication
+still to happen never delays `complete`: the record says what is owed and by
+whom. `check deliver` fails a record that is neither `complete` nor `abandoned`
+(declared exception closures keep their own status rules); an intermediate pull
+request leaves the record `ready`. A post-merge bookkeeping
 record rides on the next change's branch or the project's documented bookkeeping
 route, never the default branch. Closing records are amended only when review feedback
 changes something; `check deliver` is the agent's self-check, not a human, CI, or
@@ -276,7 +278,7 @@ closure; unknown, inaccessible, or absent remote state stays explicitly unknown
 and fails closed, and reconciliation never grants merge, closure, or publication
 authority. A record written before an external action completed moves from
 `waiting` to `reconcile` and then to `complete` or `abandoned` once reconciled.
-A reviewed, published PR is the default endpoint; `complete` means that endpoint
+A reviewed, published PR is the endpoint; `complete` means that endpoint
 was reached, not that a human merged, and reconciliation adds no new
 merge-completion outcome.
 

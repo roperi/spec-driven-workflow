@@ -14,6 +14,7 @@ file only maps the coordinator's chain onto them.
 | Review | `.sdw/agents/sdw.review.md` and `.sdw/templates/review.md` |
 | Deliver | the implementer runs `.sdw/agents/sdw.deliver.md`: one PR with `Closes #N`, a plain-language body that ends with owner-acceptance steps; the implementer does not merge unless `next.md` grants it |
 | Owner verdict | `evidence/owner-acceptance.md` in the work item, verbatim, with each point raised and its outcome |
+| Pre-merge check | last pull request: `next.md` reads `status: complete` and `check … deliver` passes. Intermediate: it reads `status: ready`, its next action starts the next slice after the merge, and `check … handoff` passes |
 | Raw outputs | ignored `evidence/raw/`; never tracked |
 | Merge, sync, clean | as the `next.md` Delivery policy grants; otherwise on the owner's word. After a merge: fast-forward the default branch, delete the work branch locally and on origin, prune |
 

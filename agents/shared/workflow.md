@@ -462,8 +462,7 @@ issue-closure, and publication authority; it does not stop delivery work or leav
 closure owed.
 
 **Post-merge bookkeeping.** If a bookkeeping record genuinely must be written
-after the merge — for example because the agreement names the merge itself as the
-endpoint, or a publication record depends on it — it rides on the next change's
+after the merge — for example because a publication record depends on it — it rides on the next change's
 branch or the project's documented bookkeeping route. It never lands directly on
 the default branch. The unconditional prohibition above applies to it.
 
@@ -534,8 +533,7 @@ explicitly: once the action is observed complete, move the record to `reconcile`
 then reconcile it to `complete` or `abandoned` with the observed evidence
 recorded.
 
-By default, a normal work item's endpoint is its reviewed, published pull
-request. `sdw.deliver` closes the item on its own branch before the merge: the
+A normal work item's endpoint is its reviewed, published pull request. `sdw.deliver` closes the item on its own branch before the merge: the
 records are reconciled, the retrospective is written there, and a project that
 archives does so there. `complete` means the authorized endpoint was reached, not that a human
 merged; the outcome says "delivered to PR #N; awaiting review/merge"
@@ -547,13 +545,17 @@ the merge; on an observed merged PR it performs sync and clean. Neither writes a
 record. `check` adds no merge note and `reconcile` adds no new outcome; local
 evidence never proves a remote merge.
 
-When the agreement explicitly names a merge, issue closure, or publication as
-the work item's endpoint, the item is not `complete` until a human with that
-authority confirms it or the record carries the applicable external evidence.
+Nothing that follows the pull request is an endpoint: a merge, issue closure, or
+publication never delays `complete`, whoever performs it and whether or not it is
+granted. The record says under Next action what is still owed and by whom, and
+claims no merge or other external result that has not been observed.
 
-An observed intermediate merge (§Delivery policy, several pull requests) is not
-an endpoint: a `waiting` record reconciles to its recorded next responsibility
-with `status: ready`, never to `complete`.
+An intermediate merge (§Delivery policy, several pull requests) is not an
+endpoint. The record is `ready` before it, so `ready` does not show that the
+merge happened: observe the pull request merged before starting a slice that
+builds on it, and otherwise report the state and who acts next. A record still
+`waiting` on that merge (written earlier) reconciles, once the merge is observed,
+to its recorded next responsibility with `status: ready`, never to `complete`.
 
 ## Completion contract and closure exceptions
 
@@ -953,13 +955,9 @@ section names:
   the agent closes the item's issue with the hosting tool and confirms the closed
   state there; this is the only closure the agent performs), or `by the owner`
   (the agent reports closure as owed). This line governs a post-merge action on a
-  PR-ending item and does not make closure the work item's endpoint: such an item
+  PR-ending item and does not make closure the work item's endpoint: the item
   stays `complete` and no mode writes a record; the final report states the
-  observed issue state. Only an Agreement that names issue closure as the endpoint
-  does that, and then §Terminal state and reconciliation applies unchanged: the
-  item is not `complete` until closure is confirmed, so `deliver` ends it
-  `waiting` on the merge and closure, and a later session reconciles it from the
-  observed external evidence.
+  observed issue state.
 
 An item may override any line in the Agreement of `next.md`. At plan approval the
 agent states the **effective** policy (project default plus override) in plain
@@ -976,8 +974,10 @@ not name as the last) runs `sdw.deliver` steps 1, 2, 4, 5 and 6, gated by
 `check … review` before publishing and `check … handoff` before the records push.
 It does not close out: it writes no `retrospect.md`, does not run
 `check … deliver`, and leaves `next.md` non-terminal, with the next
-responsibility (normally `sdw.implement`), `waiting` on the merge with its owner
-when the next slice builds on it, otherwise `ready`. It carries no closing
+responsibility (normally `sdw.implement`) and `status: ready`. When the next
+slice builds on this pull request, the next action says to start it once that
+pull request is merged; the record is never `waiting` on its own merge. It
+carries no closing
 reference to the item's issue; only the last pull request may, under the issue
 closure line above. The last pull request is delivered as usual, including
 close-out and `check … deliver`: `complete` still requires every task checked,

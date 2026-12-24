@@ -9,7 +9,8 @@ default change-flow rule in the same file; it owns the branch discipline.
 When the Agreement plans several pull requests and this one is not the last, it
 is an intermediate pull request (§Delivery policy owns the rule). Steps 1, 2, 4,
 5 and 6 apply unchanged. Replace step 3 with: set `next.md` non-terminal (the
-next responsibility, `waiting` on the merge with its owner or else `ready`), write
+next responsibility with `status: ready`; if the next slice builds on this pull
+request, say to start it once the pull request is merged), write
 no `retrospect.md`, run the handoff check below instead of `check … deliver`,
 then commit and push the records with the slice. The pull request carries no
 closing issue reference.
@@ -52,16 +53,15 @@ Do these in order:
    project-owned documents) and the shared retention rule in the same section,
    the shared terminal-state
    reconciliation rule (§Terminal state and reconciliation), and the shared
-   completion contract, then set the final `next.md` by endpoint, because nothing may be written
-   after the merge. If the Agreement's endpoint is the reviewed PR: `next_agent:
-   none`, `status: complete`, and an outcome that says plainly
-   "delivered to PR #N; awaiting review/merge" while unmerged. If the Agreement names the merge,
-   issue closure, or publication as the endpoint: `next_agent: none`,
-   `status: waiting`, with the condition and its owner in Waiting on, to be
-   reconciled later from observed evidence. Do not close a stale `waiting` record
-   as `complete`; use `status: abandoned` with a recorded reason when the work
-   ended without completion. Run the final check, then commit and push. Do not
-   claim an unobserved merge, and never create a second records-only PR:
+   completion contract, then set the final `next.md`, because nothing may be
+   written after the merge: `next_agent: none`, `status: complete`, and an
+   outcome that says plainly "delivered to PR #N; awaiting review/merge" while
+   unmerged. A merge, issue closure, or publication still to happen does not
+   leave the item open; name what is owed and by whom under Next action. Do not
+   close a stale `waiting` record as `complete`; use `status: abandoned` with a
+   recorded reason when the work ended without completion. Run the final check,
+   then commit and push. Do not claim an unobserved merge, and never create a
+   second records-only PR:
 
    ```sh
    node .sdw/sdw.mjs check .sdw/work/<work-id> deliver
@@ -90,9 +90,7 @@ Do these in order:
    agent, close the item's issue after the observed merge, confirm it reads closed
    in the hosting tool, and report that state; otherwise follow the policy's
    other closure modes and never close an issue without that grant. Closure mode
-   does not change the status: a PR-ending item stays `complete`; an item whose
-   Agreement names issue closure as its endpoint was already set `waiting` in step
-   3 and is reconciled later from the observed evidence.
+   does not change the status: the item stays `complete`.
 
 Write nothing to the repository after the merge of the item's last pull request
 (an intermediate pull request's next slice commits its records on its own

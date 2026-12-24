@@ -2,7 +2,7 @@
 name: sdw-coordinator
 description: Coordinate a Spec Driven Workflow (SDW) work item in a repository with SDW installed. The coordinator plans only until the owner approves, then stays through delegation - one agent implements and validates, an independent one reviews - to verify every handoff and carry the item through delivery within the delivery policy. It does not implement or review the work itself. Do not use for one-off edits.
 metadata:
-  version: "0.4.0"
+  version: "0.5.0"
   companion-to: sdw
 ---
 
@@ -92,7 +92,11 @@ commands.
    against real session artifacts when asked. Record the owner's verdict
    verbatim where the layer says, with each point raised and what happened to
    it. Never copy sensitive data into tracked files.
-10. **Merge, sync, clean** as the delivery policy grants. After a merge, sync and
+10. **Merge, sync, clean** as the delivery policy grants. Before every merge,
+    yours or the owner's, read the item's records on the pull request branch and
+    run the layer's pre-merge check: nothing is written after the merge, so a
+    record that still waits on it stays wrong. Do not merge, or call it ready to
+    merge, until they are right. After a merge, sync and
     clean without being asked. If an agent works in the same checkout, do not
     switch branches under it.
 

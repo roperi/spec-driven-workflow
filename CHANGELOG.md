@@ -5,6 +5,17 @@ file.
 
 ## [Unreleased]
 
+- **FIX**: A work item no longer stays `waiting` after its pull request merges.
+  Delivery marks it `complete` on the work branch even when a merge, issue
+  closure or publication is still to happen, and records what is owed and by
+  whom. `check deliver` now fails a record that is neither `complete` nor
+  `abandoned` (parked, interrupted and planning-only closures are unchanged).
+  With several pull requests, an intermediate one leaves the item `ready`, and
+  resume confirms the merge before starting work that builds on it. The optional
+  coordinator skill (0.5.0) checks the records before every merge. Existing
+  records are not rewritten. A pull request closed without merging leaves its
+  record `complete`, so check the pull request itself.
+
 - **FIX**: Installing or updating from a remote source no longer leaves a
   `sdw-installer-render-*` folder in your temporary directory, whether the run
   succeeds or fails. Folders left by earlier runs are not removed and can be

@@ -713,6 +713,14 @@ const closureConsistency = (reports) => {
   if (parsed.record?.status === 'complete' && waitingOn && !nothingRecorded) {
     errors.push(`next.md: status is 'complete' but Waiting on names an unresolved condition (${JSON.stringify(waitingOn.slice(0, 120))}); resolve it or record status 'waiting' with the condition and its owner`)
   }
+  // Nothing that follows the pull request is an endpoint, and nothing is written
+  // after the merge, so a record left open here would stay open. Declared
+  // exception closures keep their own status rules; compact records carry the
+  // default 'full'.
+  const { status, closure } = parsed.record ?? {}
+  if (status && closure === 'full' && !['complete', 'abandoned'].includes(status)) {
+    errors.push(`next.md: status is '${status}'; closing a work item requires status 'complete' (record what is still owed, and by whom, under Next action) or 'abandoned'; if this pull request is not the last, deliver it as an intermediate one (check review and check handoff)`)
+  }
   if (!tasksReport || tasksReport.errors.length) return errors
   // An abandoned work item never completed its tasks; its recorded reason and
   // terminal status are checked elsewhere. Every other closure still requires
