@@ -1,5 +1,9 @@
 # Command and stage reference
 
+Where this page says the agent must, must never or only may do something, it
+describes SDW's instructions. See
+[Which rules are enforced](#which-rules-are-enforced) for what SDW's code checks.
+
 The installed helper accepts these commands:
 
 ```text
@@ -95,6 +99,9 @@ branch. The rule binds every responsibility that commits, pushes, or opens a pul
 request. Merge and publication remain explicit, separately authorized human
 actions. The exact rule lives in the
 [shared workflow instructions](../agents/shared/workflow.md).
+
+This is an instruction to the agent: SDW does not stop a push to the default
+branch. To stop one, protect that branch on your Git host.
 
 Neither an issue tracker nor a remote is required. When `git remote` lists
 nothing, work ends on a reviewed work branch with its records committed, and you
@@ -630,3 +637,113 @@ authorized. The
 exact rule lives in the
 [shared workflow instructions](../agents/shared/workflow.md), installed as
 `.sdw/agents/shared/workflow.md`.
+
+## Which rules are enforced
+
+SDW's instructions tell the agent many things it must not do. Most of them are
+only instructions. This section says which ones SDW's own code can stop or
+report.
+
+- **Enforced**: SDW's own code refuses the action, whatever the agent does.
+- **Partly enforced**: SDW's code catches it only in some modes, or only when
+  someone runs the command.
+- **Text only**: nothing in SDW stops it.
+
+**No rule below reaches Enforced.** A status is the same for Codex, OpenCode and
+Claude Code: the agent files SDW generates for them hold a name, a description,
+a mode (OpenCode) and instructions, with no permission, tool or hook settings.
+Your own harness settings may block more; SDW neither sets nor checks them.
+
+`node .sdw/sdw.mjs check` reads the structure of the records the agent writes.
+It cannot see whether an action was really taken, and it does nothing unless
+someone runs it. Run it yourself when the answer matters.
+
+Related statements of one rule share a row.
+
+| # | The agent must not | Status | What catches it, and what it misses |
+| --- | --- | --- | --- |
+| 1 | Push the default branch directly. | Text only | Protect the default branch on your Git host. The `pre-push` guard of `local-only` mode only stops commits that carry SDW files, and `git push --no-verify` skips it. |
+| 2 | Merge, close an issue, publish or release without your grant. | Text only | |
+| 3 | Delete branches, worktrees or other work beyond the cleanup you granted, or force a deletion. | Text only | |
+| 4 | Discard or overwrite others' changes or partial edits, change unrelated files, switch branches under another agent, or blindly repeat an outside action whose result is unknown. | Text only | |
+| 5 | Overwrite your files or your edits when installing or updating. | Partly enforced | `install.sh` and `update.sh` stop with `OWNERSHIP_CONFLICT` or `BLOCK_CONFLICT`. They also do not write your `constitution.md` or `technical-context.md`. This covers those two commands, not an agent editing files. If the recorded hash in `.sdw/install.json` is also rewritten, the edit is overwritten. |
+| 6 | Treat silence as approval, infer approval, or reword your recorded agreement or change it without asking. | Text only | |
+| 7 | Plan normal work on project context that is missing or that you have not approved. | Partly enforced | `check <work> plan` fails while a context file is missing or unfinished, for example still has its `TODO:` approval line. It passes if that line is removed or reworded. Compact work is not checked, and a recorded decline lifts the check. |
+| 8 | Treat an expired availability window as permission. | Partly enforced | While the two availability lines are in `next.md`, `check` fails every activity except `handoff`, expired or not. It passes once they are removed. |
+| 9 | Claim a merge or pull request it did not observe, or treat local Git state as proof or permission. | Text only | |
+| 10 | Record the wrong status: unfinished work as complete, or finished work as still waiting. | Partly enforced | `check <work> deliver` fails on unchecked tasks, on a status other than `complete` or `abandoned` (recorded closure exceptions aside), and on `complete` while `Waiting on` names a condition. It cannot tell whether a ticked task was done. Compact work has no task-list check. |
+| 11 | Change the agreed acceptance or verification definitions, or a protected test, to fit the work. | Text only | |
+| 12 | Present weaker evidence as stronger: simulated as real, part as the whole, separate runs as one, missing access as a pass, or a weakened requirement as met. | Text only | |
+| 13 | Call a review independent when it was not. | Partly enforced | Only when the plan opts into role-aware checks: `check <work> review` fails if a review recorded as `independent` names the implementer's harness, provider and model. It compares what was written, not who ran. |
+| 14 | Re-run a reviewer on its own, close a disputed finding about work it wrote, add findings to a published `review.md`, or file an issue for each finding. | Text only | |
+| 15 | Hide or soften a material decision, risk or failure, or switch provider, model, service, account, credential or data source before asking you. | Text only | |
+| 16 | Invent what was not established (project principles, commands, strategy, scope), or guess which work item, default branch or next stage you meant. | Text only | |
+| 17 | Add ceremony: new approvals, work for you, budget requests, reviewer sessions or unrequested assessments, stop or start a new agent only because a stage ended, or put off every usable result behind a whole plan. | Text only | |
+| 18 | Start implementing only because a plan exists, continue after `resume` says `ask` or `refuse`, turn a planning or validation handoff into implementation, or merge throwaway trial work as product. | Text only | |
+| 19 | Start using SDW for unrelated requests. | Text only | |
+| 20 | Search the whole checkout for handoffs, or list archive and evidence folders to find work. | Text only | |
+| 21 | Copy source trees or bulk output into a work item. | Partly enforced | `check` prints a warning, and still passes, when tracked files under the item's `evidence/` copy tracked files elsewhere or exceed the size or count limits. Untracked files and other folders are not seen. |
+| 22 | Put sensitive data, raw outputs or `.git-checkpoint.json` in Git. | Text only | `save` adds an ignore rule for `.git-checkpoint.json`, which `git add -f` overrides. |
+| 23 | Keep records and briefs carelessly: copy project documents or shared rules into them, add a second current-owner section, tie a handoff to an absolute path, or use internal names in example prompts. | Text only | |
+| 24 | With the optional coordinator skill: the reviewer pushes or edits source, the implementer merges or opens a pull request without a grant, the coordinator polls a working agent, or a tool you need is installed on your machine instead of in the project. | Text only | |
+
+## Checking installed files
+
+To see whether the files SDW installed were changed, run a dry run from a copy
+of SDW that you trust. Do not use `.sdw/installer.mjs` in the project: it could
+be one of the changed files. A dry run writes nothing.
+
+Keep the trusted copy outside the project: clone the public SDW repository, the
+one named in the install command of its README. Replace `SDW_REPOSITORY_URL`
+with its address, then run the copy's `update.sh` from your project's root:
+
+```bash
+git clone SDW_REPOSITORY_URL ~/sdw-trusted
+cd /path/to/your-project
+bash ~/sdw-trusted/update.sh --dry-run --tools codex,opencode,claude --mode tracked
+```
+
+Name the tools and the mode you installed with, and add `--skills coordinator`
+if you installed that skill. Without these options the dry run takes them from
+`.sdw/install.json`, so a change to that file can hide other changes.
+
+Read the lines, not only the exit status, which is 0 even when changes are
+listed:
+
+| Output | Meaning |
+| --- | --- |
+| `Unchanged <file>` | It matches the trusted copy. |
+| `OWNERSHIP_CONFLICT` or `BLOCK_CONFLICT` | A managed file, or SDW's block in `AGENTS.md`, was edited or is not recorded as SDW's. The run stops at the first one; more may follow. |
+| `Would create <file>` | A file SDW installs is missing, or is new in the trusted copy. |
+| `Would update <file>` | It differs from the trusted copy but matches the recorded hash: an ordinary upgrade, or an edit whose hash in `.sdw/install.json` was rewritten. The dry run cannot tell which. |
+| `Would remove <file>` | A recorded file is no longer expected from the trusted copy and these options. |
+
+`Would update .sdw/install.json` also appears when the trusted copy is not at
+the address or folder SDW was installed from, because that file records it.
+
+To compare with the revision you installed, look for `revision` under `source`
+in `.sdw/install.json`. If it names a commit, run
+`git -C ~/sdw-trusted checkout <revision>` before the dry run; then a
+`Would update` on any other file is a difference from that revision. An install
+from a web address, including the `curl` command, records `null`, so SDW cannot
+tell you which release you installed.
+
+The dry run does not report:
+
+- text outside SDW's block in `AGENTS.md`;
+- extra files SDW never installed, such as an added agent file or harness
+  settings;
+- your records and project context under `.sdw/`.
+
+When SDW's files are committed (the default `tracked` mode), Git shows what
+changed and who committed it:
+
+```bash
+git status --short -- .sdw .codex .opencode .claude .agents AGENTS.md
+git diff HEAD -- .sdw .codex .opencode .claude .agents AGENTS.md
+git log -p -- .sdw .codex .opencode .claude .agents AGENTS.md
+```
+
+`git status` also lists new files that are not ignored. In `records-only` and
+`local-only` mode Git ignores most or all of SDW's files, so these commands do
+not show changes to them; use the dry run.

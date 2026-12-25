@@ -83,7 +83,9 @@ bash update.sh
 ```
 
 Updates preserve the selected tools from `.sdw/install.json` and refuse locally
-modified owned files. Read [reference.md](reference.md) for artifact commands.
+modified owned files. To see whether installed files were changed, follow
+[Checking installed files](reference.md#checking-installed-files). Read
+[reference.md](reference.md) for artifact commands.
 
 If `install.sh` or `update.sh` stops partway (a failed write, a full disk, a
 killed process), fix the cause and run the same command again. While it writes,

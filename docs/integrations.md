@@ -74,7 +74,8 @@ same short activation guidance as the `AGENTS.md` block. Under the default
 project setting source it loads at launch independently of whether Claude reads
 `CLAUDE.md`, `AGENTS.md`, or both. SDW does not create or modify `CLAUDE.md`. The
 rule routes an explicit SDW request to `.sdw/agents/sdw.workflow.md` or
-`.sdw/agents/sdw.resume.md`; unrelated requests do not activate SDW. See the
+`.sdw/agents/sdw.resume.md`, and tells the agent not to activate SDW for
+unrelated requests. See the
 [memory documentation](https://code.claude.com/docs/en/memory) for how project
 rules and instruction files load.
 

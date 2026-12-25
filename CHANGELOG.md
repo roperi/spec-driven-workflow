@@ -5,6 +5,11 @@ file.
 
 ## [Unreleased]
 
+- **DOCS**: The reference now says which of SDW's rules its code can stop or
+  report and which are only instructions to the agent, and how to check whether
+  installed SDW files were changed, including what that check misses. Wording
+  that made an instruction sound like a guarantee is corrected.
+
 - **FIX**: A work item in a repository with no remote now has a defined end: a
   reviewed work branch with its records committed, claiming no push or pull
   request. You merge it, or grant the agent the merge; after merging, it may delete

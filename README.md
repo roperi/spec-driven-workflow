@@ -33,8 +33,9 @@ clarify, or stop decision for you.
 - **A spec-driven lifecycle** — explicit stages and artifacts, with review kept
   as its own candidate-based responsibility.
 - **Human authority and explicit stops** — planning-only handoffs and authorized
-  delivery; publishing, merging, and deleting work always require your say-so,
-  and a saved stop survives the handoff.
+  delivery; the agent is instructed to get your say-so before publishing,
+  merging, or deleting work, and a saved stop survives the handoff. See
+  [which rules are enforced](docs/reference.md#which-rules-are-enforced).
 - **Reality-based validation** — checks matched to the change, exact evidence,
   honest limitations, and bounded repair instead of weakened requirements.
 - **Proportional rigor** — compact records for small work and an explicit
@@ -90,8 +91,9 @@ projections to generate, so pass only the tools you use. Add
 [quick start](docs/quickstart.md). The installer writes the
 helper and canonical prompts under `.sdw/`, the selected native files, the
 managed `AGENTS.md` block, and Claude's `.claude/rules/sdw.md` discovery rule. It
-never creates or modifies `.sdw/work/` or `.sdw/project-context/`, and it does
-not change credentials, permissions, models, or global tool settings.
+never creates or modifies `.sdw/work/` or your files in `.sdw/project-context/`
+(a fresh install adds only a `README.md` notice there), and it does not change
+credentials, permissions, models, or global tool settings.
 
 Prefer a terminal command instead? The [quick start](docs/quickstart.md) and
 [integrations guide](docs/integrations.md) show the `codex`, `opencode run`, and
@@ -117,9 +119,9 @@ work is ready or waiting, and what remains. A new session reads `next.md` and th
 relevant artifacts before continuing, so continuity comes from files rather than
 chat history.
 
-SDW stops where you tell it to. Publishing, merging, and deleting work always
-require your explicit authority, and an upstream approval authorizes work rather
-than proving it correct.
+The agent is instructed to stop where you tell it to, and to publish, merge, or
+delete work only with your explicit authority. These are instructions, not
+locks. An upstream approval authorizes work rather than proving it correct.
 
 ## Supported tools
 

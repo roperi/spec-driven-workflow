@@ -1,5 +1,5 @@
 {
-  "export_tree_sha256": "895dd7645ca9bc4eac273a952871cf2422b6fcd5284ed59b05061806769dc7cf",
+  "export_tree_sha256": "a4d739334f349ad816278fa196fa79dfafd4be315b60b1c667abc347e6cabc59",
   "files": [
     {
       "mode": "0644",
@@ -19,7 +19,7 @@
     {
       "mode": "0644",
       "path": "CHANGELOG.md",
-      "sha256": "67d858633702015f657af8a22c630aeb9731341e13f2cea61d38d497428803e3"
+      "sha256": "d161c36f53d7efd62d2590ac903cc8b8791443ae7acefb19fe01ea0edee65bac"
     },
     {
       "mode": "0644",
@@ -29,7 +29,7 @@
     {
       "mode": "0644",
       "path": "README.md",
-      "sha256": "0de9cd0ad0398b96c0bc029a3a7338eb1cc8d8c25f557e2de06d0ab0243c14d6"
+      "sha256": "37ef301f1dc9ead6a68b114491cb63dd099a68a71d02fbed0c3d9b5f11ce0f13"
     },
     {
       "mode": "0664",
@@ -89,17 +89,17 @@
     {
       "mode": "0664",
       "path": "docs/integrations.md",
-      "sha256": "04dd43aa12eaeb5f82d4c461be404f21892e06706fea5d4b6abe717accf617c5"
+      "sha256": "a2e0488c59c834f34263a12aa9599c17cc41259e9ac7a092f4664f754fdfbf9e"
     },
     {
       "mode": "0664",
       "path": "docs/quickstart.md",
-      "sha256": "923d641b55f937fddedae9cebfc241e0cce73f1669d2a63e41853c849f1770eb"
+      "sha256": "c770338bf77038144058a6719352372b5613e293881c8257d9c1ea303e4f0920"
     },
     {
       "mode": "0664",
       "path": "docs/reference.md",
-      "sha256": "5cd9ad789a3602b004d97e7cc3eff5b440827f0e40ccd286c738feaf7a8eca28"
+      "sha256": "a7c57f6db6b7e353f250c591cfa7b5981af8395698e23bc03b5d8fa64fda3737"
     },
     {
       "mode": "0644",
