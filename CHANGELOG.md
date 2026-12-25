@@ -5,6 +5,13 @@ file.
 
 ## [Unreleased]
 
+- **FEAT**: An install or update with the `curl` command now records the public
+  commit it came from in `.sdw/install.json`, so you can check your files against
+  that commit. The command looks the commit up with `git ls-remote` on
+  `github.com` and downloads every file from it. If the lookup fails, the run
+  continues from the branch with a note and records an unknown revision (`null`),
+  as do custom addresses that do not name a commit.
+
 - **DOCS**: The reference now says which of SDW's rules its code can stop or
   report and which are only instructions to the agent, and how to check whether
   installed SDW files were changed, including what that check misses. Wording

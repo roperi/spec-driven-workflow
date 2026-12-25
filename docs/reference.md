@@ -724,9 +724,19 @@ the address or folder SDW was installed from, because that file records it.
 To compare with the revision you installed, look for `revision` under `source`
 in `.sdw/install.json`. If it names a commit, run
 `git -C ~/sdw-trusted checkout <revision>` before the dry run; then a
-`Would update` on any other file is a difference from that revision. An install
-from a web address, including the `curl` command, records `null`, so SDW cannot
-tell you which release you installed.
+`Would update` on any other file is a difference from that revision.
+
+An install or update with the `curl` command looks up the public commit with
+`git ls-remote`, downloads every file from that commit and records it. It records
+`null`, so SDW cannot tell you which release you installed, when:
+
+- the lookup failed; the run then installs from the branch and says so;
+- you set `SPEC_DRIVEN_WORKFLOW_REPO_URL` to an address that is not
+  `https://raw.githubusercontent.com/<owner>/<repo>/<40-character commit>`;
+- you ran the installed `.sdw/installer.mjs` yourself to download from a branch;
+- the source folder is not a Git clone.
+
+An earlier install that recorded `null` keeps it until you next update.
 
 The dry run does not report:
 

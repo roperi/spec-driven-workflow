@@ -10,6 +10,8 @@ import { pathToFileURL } from 'node:url'
 import { AGENT_FILES, SHARED_WORKFLOW_FILE } from './agents.mjs'
 
 const VERSION = '3.0.0-next'
+// A download address that names a commit; only then is a remote revision known.
+const PINNED_SOURCE = /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/([0-9a-f]{40})\/?$/u
 const MANIFEST = '.sdw/install.json'
 // Present only while a run is writing, or after one stopped partway. Every new
 // content is staged under a fresh name beside its destination and then renamed
@@ -523,7 +525,7 @@ const loadSource = async (values) => {
     if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail('SOURCE_UNAVAILABLE', `source directory does not exist: ${root}`)
     return { root, remote: false, identity: root }
   }
-  return { root: null, remote: true, identity: values.sourceUrl }
+  return { root: null, remote: true, identity: values.sourceUrl, revision: PINNED_SOURCE.exec(values.sourceUrl)?.[1] ?? null }
 }
 
 const readSourceFile = async (source, relative) => source.remote ? fetchText(source.identity, relative) : fs.readFileSync(sourcePath(source.root, relative), 'utf8')
@@ -776,7 +778,7 @@ const main = async (values) => {
     product: 'Spec Driven Workflow',
     version: VERSION,
     installed_at: manifest?.installed_at ?? new Date().toISOString(),
-    source: { identity: source.identity, revision: source.remote ? null : gitRevision(source.root) },
+    source: { identity: source.identity, revision: source.remote ? source.revision : gitRevision(source.root) },
     selected_tools: tools,
     ...(skills.length ? { selected_skills: skills } : {}),
     ...(mode === 'tracked' ? {} : { mode }),

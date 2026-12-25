@@ -54,6 +54,22 @@ else
   echo "sdw installer: PREREQUISITE: curl or wget is required when no local source is available" >&2
   exit 1
 fi
+# Pin the built-in address to the commit its branch is at, so every download comes
+# from that one commit and the installer can record it. The lookup never prompts,
+# and never reads stdin: in a piped run that is the rest of this script.
+if [[ -z "${SPEC_DRIVEN_WORKFLOW_REPO_URL:-}" ]]; then
+  repository=${REPO_URL#https://raw.githubusercontent.com/}
+  branch=${repository##*/}
+  found=$(GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes -oConnectTimeout=10' \
+    git -c http.lowSpeedLimit=1 -c http.lowSpeedTime=10 \
+    ls-remote "https://github.com/${repository%/*}.git" "refs/heads/$branch" </dev/null 2>/dev/null) || found=""
+  one_commit='^([0-9a-f]{40})[[:space:]]+refs/heads/[^[:space:]]+$'
+  if [[ "$found" =~ $one_commit ]]; then
+    REPO_URL="${REPO_URL%/*}/${BASH_REMATCH[1]}"
+  else
+    echo "sdw installer: NOTE: could not look up the public commit; installing from the $branch branch and recording an unknown revision" >&2
+  fi
+fi
 # The installer imports agents.mjs, so both must be beside each other.
 for file in installer.mjs agents.mjs; do
   download "$REPO_URL/runtime/$file" "$TEMP_DIR/$file" || {
